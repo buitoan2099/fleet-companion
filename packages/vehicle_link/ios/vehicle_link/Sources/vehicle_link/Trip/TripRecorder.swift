@@ -202,7 +202,7 @@ final class TripRecorder: NSObject, CLLocationManagerDelegate {
     /// Lỗi: TRIP_ACTIVE, PERMISSION_DENIED, GPS_OFF, START_FAILED.
     func start(config: TripConfig, serviceEnabled: Bool) throws -> String {
         if current()?.state == .recording {
-            throw PigeonError(code: "TRIP_ACTIVE", message: "Đang có chuyến đang ghi", details: nil)
+            throw PigeonError(code: ErrorCode.tripActive, message: "Đang có chuyến đang ghi", details: nil)
         }
         try requireCanRecord(serviceEnabled: serviceEnabled)
         let id = UUID().uuidString
@@ -223,10 +223,10 @@ final class TripRecorder: NSObject, CLLocationManagerDelegate {
     func resume(config: TripConfig, serviceEnabled: Bool) throws {
         // current() cũng đánh dấu "terminated" / "permission" nếu app đã bị tắt.
         guard let status = current() else {
-            throw PigeonError(code: "NO_TRIP", message: "Không có chuyến để ghi tiếp", details: nil)
+            throw PigeonError(code: ErrorCode.noTrip, message: "Không có chuyến để ghi tiếp", details: nil)
         }
         if status.state == .recording {
-            throw PigeonError(code: "TRIP_ACTIVE", message: "Chuyến đang được ghi", details: nil)
+            throw PigeonError(code: ErrorCode.tripActive, message: "Chuyến đang được ghi", details: nil)
         }
         try requireCanRecord(serviceEnabled: serviceEnabled)
         let reopened = try openJournal(status.tripId)
@@ -243,10 +243,10 @@ final class TripRecorder: NSObject, CLLocationManagerDelegate {
     private func requireCanRecord(serviceEnabled: Bool) throws {
         let p = permissionStatus(serviceEnabled: serviceEnabled)
         if p.access == .denied || p.access == .deniedForever {
-            throw PigeonError(code: "PERMISSION_DENIED", message: "Chưa có quyền vị trí", details: nil)
+            throw PigeonError(code: ErrorCode.permissionDenied, message: "Chưa có quyền vị trí", details: nil)
         }
         if !serviceEnabled {
-            throw PigeonError(code: "GPS_OFF", message: "Dịch vụ vị trí đang tắt", details: nil)
+            throw PigeonError(code: ErrorCode.gpsOff, message: "Dịch vụ vị trí đang tắt", details: nil)
         }
     }
 
@@ -254,7 +254,7 @@ final class TripRecorder: NSObject, CLLocationManagerDelegate {
         do {
             return try TripJournal.forTrip(id)
         } catch {
-            throw PigeonError(code: "START_FAILED", message: "\(error)", details: nil)
+            throw PigeonError(code: ErrorCode.startFailed, message: "\(error)", details: nil)
         }
     }
 

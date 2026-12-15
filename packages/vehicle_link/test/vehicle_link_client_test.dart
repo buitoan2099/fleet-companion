@@ -48,24 +48,31 @@ void main() {
   // ---------------------------------------------------------------------------
   group('Dart → native (HostApi)', () {
     test('connect() mặc định: simulator + city', () async {
-      when(() => host.connect(any(), any())).thenAnswer((_) async {});
+      when(() => host.connect(any(), any(), any())).thenAnswer((_) async {});
 
       await client.connect();
 
-      verify(() => host.connect(SourceType.simulator, DrivingScenario.city))
-          .called(1);
+      verify(
+        () => host.connect(SourceType.simulator, DrivingScenario.city, null),
+      ).called(1);
     });
 
     test('connect() chuyển đúng tham số xuống native', () async {
-      when(() => host.connect(any(), any())).thenAnswer((_) async {});
+      when(() => host.connect(any(), any(), any())).thenAnswer((_) async {});
 
       await client.connect(
         source: SourceType.ble,
         scenario: DrivingScenario.incident,
+        deviceId: 'AA:BB:CC:DD:EE:FF',
       );
 
-      verify(() => host.connect(SourceType.ble, DrivingScenario.incident))
-          .called(1);
+      verify(
+        () => host.connect(
+          SourceType.ble,
+          DrivingScenario.incident,
+          'AA:BB:CC:DD:EE:FF',
+        ),
+      ).called(1);
       verifyNoMoreInteractions(host);
     });
 
@@ -130,7 +137,7 @@ void main() {
     });
 
     test('NOT_SUPPORTED khi connect BLE', () async {
-      when(() => host.connect(any(), any())).thenAnswer(
+      when(() => host.connect(any(), any(), any())).thenAnswer(
         (_) async => throw PlatformException(
           code: 'NOT_SUPPORTED',
           message: 'BLE chưa hỗ trợ',
@@ -400,6 +407,70 @@ void main() {
       c.trackPoints;
       source.add(point(1));
       expect(await got, point(1));
+      expect(opened, 1);
+      c.dispose();
+      await source.close();
+    });
+  });
+
+  group('Bluetooth', () {
+    BleDevice device(String id, {bool obd = true}) =>
+        BleDevice(id: id, name: 'OBDII', rssi: -60, likelyObd: obd);
+
+    test('bluetoothState / requestBluetoothPermission chuyển thẳng', () async {
+      when(() => host.bluetoothState())
+          .thenAnswer((_) async => BluetoothState.off);
+      when(() => host.requestBluetoothPermission())
+          .thenAnswer((_) async => true);
+
+      expect(await client.bluetoothState(), BluetoothState.off);
+      expect(await client.requestBluetoothPermission(), isTrue);
+    });
+
+    test('startBleScan đổi Duration sang ms (mặc định 15 s)', () async {
+      when(() => host.startBleScan(any())).thenAnswer((_) async {});
+      when(() => host.stopBleScan()).thenAnswer((_) async {});
+
+      await client.startBleScan();
+      await client.startBleScan(timeout: const Duration(seconds: 5));
+      await client.stopBleScan();
+
+      verify(() => host.startBleScan(15000)).called(1);
+      verify(() => host.startBleScan(5000)).called(1);
+      verify(() => host.stopBleScan()).called(1);
+    });
+
+    test('startBleScan: BLUETOOTH_OFF được ném nguyên vẹn', () async {
+      when(
+        () => host.startBleScan(any()),
+      ).thenAnswer((_) async => throw PlatformException(code: 'BLUETOOTH_OFF'));
+
+      await expectLater(
+        client.startBleScan(),
+        throwsA(
+          isA<PlatformException>().having(
+            (e) => e.code,
+            'code',
+            'BLUETOOTH_OFF',
+          ),
+        ),
+      );
+    });
+
+    test('bleDevices mở EventChannel đúng một lần', () async {
+      var opened = 0;
+      final source = StreamController<List<BleDevice>>.broadcast();
+      final c = VehicleLinkClient(
+        hostApi: host,
+        openBleDevices: () {
+          opened++;
+          return source.stream;
+        },
+      );
+      final got = c.bleDevices.first;
+      c.bleDevices;
+      source.add([device('a'), device('b', obd: false)]);
+      expect((await got).map((d) => d.id), ['a', 'b']);
       expect(opened, 1);
       c.dispose();
       await source.close();

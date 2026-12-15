@@ -17,10 +17,12 @@ class SimulatorSource : VehicleSource {
         fuelCapacityL = 42.0,
     )
 
+    override var onConnectionChanged: ((Boolean, String?) -> Unit)? = null
+
     private var scenario = DrivingScenario.CITY
     private var startedAt = 0L;
 
-    override fun connect(scenario: DrivingScenario) {
+    override suspend fun connect(scenario: DrivingScenario) {
         this.scenario = scenario
         this.startedAt = SystemClock.elapsedRealtime()
         isConnected = true

@@ -6,6 +6,7 @@ import 'package:fleet_companion/core/result/result.dart';
 import 'package:fleet_companion/modules/auth/auth.dart';
 import 'package:fleet_companion/modules/auth/data/datasources/auth_api.dart';
 import 'package:fleet_companion/modules/auth/data/datasources/biometric_auth.dart';
+import 'package:fleet_companion/modules/auth/data/datasources/known_accounts.dart';
 import 'package:fleet_companion/modules/auth/data/datasources/session_api.dart';
 import 'package:fleet_companion/modules/auth/data/datasources/token_refresher.dart';
 import 'package:fleet_companion/modules/auth/data/datasources/token_storage.dart';
@@ -15,6 +16,7 @@ import 'package:fleet_companion/modules/auth/data/repositories/auth_repository_i
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../helpers/fake_key_value_store.dart';
 import '../../helpers/fake_secure_store.dart';
 
 class _MockApi extends Mock implements AuthApi;
@@ -54,6 +56,7 @@ void main() {
   late TokenStorage storage;
   late _MockSession session;
   late AuthRepositoryImpl repo;
+  late FakeKeyValueStore prefs;
 
   /// Dữ liệu một phiên đã lưu từ lần mở app trước.
   void seedSession({AuthUser user = _an, bool biometricOn = false}) {
@@ -80,7 +83,15 @@ void main() {
     storage = TokenStorage(secure);
     session = _MockSession();
     when(() => session.me()).thenAnswer((_) async {});
-    repo = AuthRepositoryImpl(api, storage, biometric, refresher, session);
+    prefs = FakeKeyValueStore();
+    repo = AuthRepositoryImpl(
+      api,
+      storage,
+      biometric,
+      refresher,
+      session,
+      KnownAccounts(prefs),
+    );
   });
 
   tearDown(() async {
@@ -184,6 +195,43 @@ void main() {
         verify(() => api.logout('old-refresh')).called(1);
       },
     );
+  });
+
+  group('tài khoản đã biết', () {
+    test('đăng nhập → nhớ SĐT, tên; đăng xuất vẫn còn', () async {
+      when(() => api.login(phone: _an.phone, password: '123456'))
+          .thenAnswer((_) async => _tokens(_an));
+
+      await repo.login(phone: _an.phone, password: '123456');
+      await repo.logout();
+
+      expect(repo.knownUser('u1'), _an);
+      expect(repo.knownUser('u2'), isNull);
+    });
+
+    test('đăng nhập tài khoản thứ hai → nhớ cả hai', () async {
+      when(() => api.login(phone: _an.phone, password: '1'))
+          .thenAnswer((_) async => _tokens(_an));
+      when(() => api.login(phone: _binh.phone, password: '2'))
+          .thenAnswer((_) async => _tokens(_binh, suffix: '2'));
+
+      await repo.login(phone: _an.phone, password: '1');
+      await repo.login(phone: _binh.phone, password: '2');
+
+      expect(repo.knownUser('u1'), _an);
+      expect(repo.knownUser('u2'), _binh);
+    });
+
+    test('phiên lưu từ trước → mở app ghi bù', () async {
+      seedSession();
+      await repo.restore();
+      expect(repo.knownUser('u1'), _an);
+    });
+
+    test('dữ liệu hỏng → coi như chưa biết, không ném lỗi', () {
+      prefs.data['auth.known_accounts'] = '{hỏng';
+      expect(repo.knownUser('u1'), isNull);
+    });
   });
 
   group('login', () {

@@ -12,7 +12,7 @@ Port 8081 is the app's default (`8080` is often taken by other local tools). Rea
 | --- | --- |
 | Android emulator | `http://10.0.2.2:8081` |
 | iOS Simulator | `http://localhost:8081` |
-| Physical device (same Wi-Fi) | `http://<your-LAN-IP>:8081` – pass with `--dart-define=API_URL=…` |
+| Physical device (same Wi-Fi) | `http://<your-LAN-IP>:8081` – pass with `--dart-define=API_URL=…` (overrides `.env`) |
 
 ## Endpoints
 
@@ -64,9 +64,11 @@ On start the server deletes partial files left in `<STORAGE_DIR>/uploads/` by a 
 - State is in memory and the disk is ephemeral: waking up or redeploying signs everyone out and drops trips and uploaded files. The app resends trips (idempotent `PUT`) and restarts uploads from a new session.
 - The test accounts above are public. Treat everything sent to a public instance as visible to anyone – no real photos or personal data.
 
-Build the app against it (HTTPS required in release builds):
+Build the app against it (HTTPS required in release builds): set `API_BASE_URL=https://<service>.onrender.com` in `.env.prod`, then
 
 ```bash
+flutter build apk --release -t lib/main_prod.dart
+# or override without editing the file:
 flutter build apk --release -t lib/main_prod.dart --dart-define=API_URL=https://<service>.onrender.com
 ```
 

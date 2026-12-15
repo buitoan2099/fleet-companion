@@ -5,6 +5,7 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:drift/drift.dart';
 import 'package:fleet_companion/core/result/result.dart';
 import 'package:fleet_companion/modules/evidence/evidence.dart';
+import 'package:fleet_companion/modules/sync/domain/entities/pending_owner.dart';
 import 'package:fleet_companion/modules/sync/domain/entities/sync_status.dart';
 import 'package:fleet_companion/modules/sync/domain/repositories/sync_repository.dart';
 import 'package:fleet_companion/modules/trip/trip.dart';
@@ -151,6 +152,42 @@ class SyncRepositoryImpl implements SyncRepository {
           ),
     );
     await syncNow();
+  }
+
+  @override
+  Future<Result<int>> claimUnowned(String userId) async {
+    final trips = await _trips.claimUnowned(userId);
+    if (trips case Err(:final failure)) return Err(failure);
+    final incidents = await _evidence.claimUnowned(userId);
+    if (incidents case Err(:final failure)) return Err(failure);
+    return Ok(trips.valueOrNull! + incidents.valueOrNull!);
+  }
+
+  @override
+  Future<Result<List<PendingOwner>>> pendingByOwner() async {
+    final trips = await _trips.pendingCountByOwner();
+    if (trips case Err(:final failure)) return Err(failure);
+    final incidents = await _evidence.pendingCountByOwner();
+    if (incidents case Err(:final failure)) return Err(failure);
+    final t = trips.valueOrNull!;
+    final i = incidents.valueOrNull!;
+    return Ok([
+      for (final owner in {...t.keys, ...i.keys})
+        PendingOwner(
+          ownerId: owner,
+          trips: t[owner] ?? 0,
+          incidents: i[owner] ?? 0,
+        ),
+    ]);
+  }
+
+  @override
+  Future<Result<Unit>> discardOwner(String ownerId) async {
+    final trips = await _trips.discardPending(ownerId);
+    if (trips case Err(:final failure)) return Err(failure);
+    final incidents = await _evidence.discardPending(ownerId);
+    if (incidents case Err(:final failure)) return Err(failure);
+    return const Ok(unit);
   }
 
   Future<void> _loop() async {

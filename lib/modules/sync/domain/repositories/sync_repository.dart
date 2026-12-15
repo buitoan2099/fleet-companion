@@ -1,3 +1,5 @@
+import 'package:fleet_companion/core/result/result.dart';
+import 'package:fleet_companion/modules/sync/domain/entities/pending_owner.dart';
 import 'package:fleet_companion/modules/sync/domain/entities/sync_status.dart';
 
 /// Quyết định **khi nào** gửi dữ liệu chờ lên server và thử lại khi lỗi.
@@ -17,4 +19,17 @@ abstract interface class SyncRepository {
 
   /// Cho các mục lỗi 4xx thử lại (sau khi đã sửa nguyên nhân).
   Future<void> retryFailed();
+
+  /// Chỉ gửi dữ liệu của người đang đăng nhập. Gọi ngay khi đăng nhập (trước
+  /// [syncNow]): dữ liệu chưa có chủ (có từ trước khi lưu chủ, hoặc ghi khi
+  /// chưa đăng nhập) về [userId]. Trả số mục đã gán.
+  Future<Result<int>> claimUnowned(String userId);
+
+  /// Dữ liệu chưa gửi xong theo tài khoản (mọi tài khoản trên máy, chỉ tài
+  /// khoản có ít nhất một mục).
+  Future<Result<List<PendingOwner>>> pendingByOwner();
+
+  /// Xoá hẳn trên máy dữ liệu chưa gửi xong của [ownerId] (người dùng chọn
+  /// huỷ). Chuyến đang ghi và nháp sự cố giữ lại.
+  Future<Result<Unit>> discardOwner(String ownerId);
 }

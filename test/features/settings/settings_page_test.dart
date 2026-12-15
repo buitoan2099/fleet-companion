@@ -173,6 +173,28 @@ void main() {
     verify(() => settings.logout()).called(1);
   });
 
+  testWidgets('Đăng xuất khi còn mục chưa gửi → hộp xác nhận nói số mục', (
+    tester,
+  ) async {
+    when(() => sync.state).thenReturn(const SyncStatus(pending: 3));
+    await pump(tester);
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Sign out'));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining("3 items haven't been sent yet"),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('Đăng xuất khi không còn gì chờ → không có dòng cảnh báo', (
+    tester,
+  ) async {
+    await pump(tester);
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Sign out'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining("haven't been sent"), findsNothing);
+  });
+
   group('thẻ Đồng bộ', () {
     testWidgets('đã đồng bộ hết → chip "Up to date", không có nút', (
       tester,

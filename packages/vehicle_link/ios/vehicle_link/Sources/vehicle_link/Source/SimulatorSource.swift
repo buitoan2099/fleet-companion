@@ -6,6 +6,7 @@ import Foundation
 
 class SimulatorSource: VehicleSource {
     private(set) var isConnected = false
+    var onConnectionChanged: ((Bool, String?) -> Void)?
 
     let info = VehicleInfo(
         vin: "MHFXW42G8M4000001",
@@ -17,7 +18,7 @@ class SimulatorSource: VehicleSource {
     private var _scenario = DrivingScenario.city
     private var _startAt: TimeInterval = 0
 
-    func connect(scenario: DrivingScenario) {
+    @MainActor func connect(scenario: DrivingScenario) async throws {
         _scenario = scenario
         _startAt = ProcessInfo.processInfo.systemUptime
         isConnected = true

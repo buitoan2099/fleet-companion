@@ -1,5 +1,7 @@
 export 'src/vehicle_link_api.g.dart'
     show
+        BleDevice,
+        BluetoothState,
         DrivingScenario,
         LocationAccess,
         NotificationAccess,
@@ -13,3 +15,4 @@ export 'src/vehicle_link_api.g.dart'
         VehicleInfo;
 
 export 'src/vehicle_link_client.dart';
+export 'src/vehicle_link_error_code.dart';

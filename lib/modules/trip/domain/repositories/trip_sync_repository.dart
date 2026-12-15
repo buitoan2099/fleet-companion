@@ -18,4 +18,15 @@ abstract interface class TripSyncRepository {
   /// một lô điểm. `Ok(true)` = còn việc. Lỗi mạng / server giữ nguyên trạng
   /// thái → gọi lại được bất cứ lúc nào, không trùng.
   Future<Result<bool>> uploadStep(String tripId);
+
+  /// Gán [userId] làm chủ cho chuyến chưa có chủ (có từ trước khi lưu chủ,
+  /// hoặc journal sót nhập khi chưa đăng nhập). Trả số chuyến đã gán.
+  Future<Result<int>> claimUnowned(String userId);
+
+  /// Số chuyến còn việc gửi, theo chủ (bỏ chuyến chưa có chủ).
+  Future<Result<Map<String, int>>> pendingCountByOwner();
+
+  /// Xoá hẳn chuyến chưa gửi xong của [ownerId] (hàng, điểm, journal native),
+  /// trừ chuyến đang ghi trên máy. Trả số chuyến đã xoá.
+  Future<Result<int>> discardPending(String ownerId);
 }

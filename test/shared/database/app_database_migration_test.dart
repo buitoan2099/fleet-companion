@@ -3,7 +3,7 @@ import 'package:fleet_companion/shared/database/app_database.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('v3 → v6: paused_ms = 0, duration_ms = null, sự cố cũ coi như đã gửi', () async {
+  test('v3 → v7: paused_ms = 0, duration_ms = null, sự cố cũ coi như đã gửi, chưa có chủ', () async {
     final db = AppDatabase(
       NativeDatabase.memory(
         setup: (raw) {
@@ -68,5 +68,9 @@ void main() {
     // Trước v6 sự cố tạo ra là gửi luôn → không biến thành nháp.
     final incident = await db.select(db.incidents).getSingle();
     expect(incident.submittedAtMs, 5000);
+
+    // v7: hàng cũ chưa có chủ → người đăng nhập kế tiếp nhận.
+    expect(row.ownerId, isNull);
+    expect(incident.ownerId, isNull);
   });
 }

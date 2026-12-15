@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:fleet_companion/core/result/result.dart';
 import 'package:fleet_companion/features/login/bloc/login_cubit.dart';
+import 'package:fleet_companion/features/login/widgets/pending_accounts_dialog.dart';
 import 'package:fleet_companion/modules/auth/auth.dart';
 import 'package:fleet_companion/shared/error/failure_message.dart';
 import 'package:fleet_companion/shared/extensions/extensions.dart';
@@ -38,20 +39,59 @@ class _LoginPageState extends State<LoginPage> {
       if (state.biometricKind != null) {
         unawaited(cubit.unlockWithBiometrics(context.lang.authBiometricReason));
       }
+      // Danh sách đã đọc xong trước khi listener kịp nghe.
+      if (state.pendingAccounts.isNotEmpty) unawaited(_promptPending());
     });
+  }
+
+  /// Còn dữ liệu chưa gửi của tài khoản khác → hỏi đăng nhập hay huỷ. Huỷ mà
+  /// không xác nhận lần hai → hỏi lại từ đầu.
+  Future<void> _promptPending() async {
+    final cubit = context.read<LoginCubit>();
+    while (true) {
+      final accounts = cubit.state.pendingAccounts;
+      if (accounts.isEmpty || !mounted) return;
+      final choice = await PendingAccountsDialog.show(context, accounts);
+      if (choice == PendingAccountsChoice.signIn) {
+        cubit.prefillAccount(accounts.first);
+        return;
+      }
+      if (choice != PendingAccountsChoice.discard || !mounted) return;
+      if (await PendingAccountsDialog.confirmDiscard(context)) {
+        await cubit.discardPending();
+        return;
+      }
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    return BlocListener<LoginCubit, LoginState>(
-      listenWhen: (prev, curr) =>
-          curr.failure != null && prev.failure != curr.failure,
-      listener: (context, state) => _showError(
-        context,
-        state.failure!,
-        // 401 lúc bấm Đăng nhập = sai thông tin (khác 401 do phiên hết hạn).
-        loginAttempt: true,
-      ),
+    return MultiBlocListener(
+      listeners: [
+        BlocListener<LoginCubit, LoginState>(
+          listenWhen: (prev, curr) =>
+              curr.failure != null && prev.failure != curr.failure,
+          listener: (context, state) => _showError(
+            context,
+            state.failure!,
+            // 401 lúc bấm Đăng nhập = sai thông tin (khác 401 do phiên hết hạn).
+            loginAttempt: true,
+          ),
+        ),
+        BlocListener<LoginCubit, LoginState>(
+          listenWhen: (prev, curr) =>
+              prev.pendingAccounts.isEmpty && curr.pendingAccounts.isNotEmpty,
+          listener: (_, _) => unawaited(_promptPending()),
+        ),
+        BlocListener<LoginCubit, LoginState>(
+          listenWhen: (prev, curr) => !prev.discarded && curr.discarded,
+          listener: (context, _) => AppToast.show(
+            context,
+            title: context.lang.pendingAccountsDiscarded,
+            tone: Tone.success,
+          ),
+        ),
+      ],
       child: Scaffold(
         body: SafeArea(
           child: Center(
@@ -131,6 +171,8 @@ class _LoginForm extends StatelessWidget {
                 children: [
                   if (locked == null)
                     AppTextField(
+                      // Điền sẵn từ hộp thoại tài khoản khác → dựng lại ô.
+                      key: ValueKey(state.phonePrefill),
                       label: lang.authPhoneLabel,
                       hint: lang.authPhoneHint,
                       icon: AppIcons.phone,

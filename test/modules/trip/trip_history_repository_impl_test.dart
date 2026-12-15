@@ -10,17 +10,21 @@ import 'package:fleet_companion/shared/database/app_database.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../helpers/fake_current_user.dart';
+
 class _MockApi extends Mock implements TripApi;
 
 void main() {
   late AppDatabase db;
   late _MockApi api;
   late TripHistoryRepositoryImpl repo;
+  late FakeCurrentUser user;
 
   setUp(() {
     db = AppDatabase(NativeDatabase.memory());
     api = _MockApi();
-    repo = TripHistoryRepositoryImpl(db, api);
+    user = FakeCurrentUser();
+    repo = TripHistoryRepositoryImpl(db, api, user);
   });
 
   tearDown(() => db.close());
@@ -36,6 +40,7 @@ void main() {
     int metaVersion = 1,
     int syncedMetaVersion = 1,
     String? reason,
+    String? owner = 'u1',
   }) => db
       .into(db.tripRecords)
       .insert(
@@ -52,6 +57,7 @@ void main() {
           syncedSeq: Value(syncedSeq),
           metaVersion: Value(metaVersion),
           syncedMetaVersion: Value(syncedMetaVersion),
+          ownerId: Value(owner),
         ),
       );
 
@@ -188,5 +194,25 @@ void main() {
 
     expect((await repo.loadPoints('a')).valueOrNull, isEmpty);
     verifyNever(() => api.getPoints(any()));
+  });
+
+  test('chỉ chuyến của người đang đăng nhập; chưa đăng nhập → rỗng', () async {
+    await trip('mine', hour: 1);
+    await trip('other', hour: 2, owner: 'u2');
+    await trip('none', hour: 3, owner: null);
+
+    expect(
+      [for (final t in (await repo.listTrips(limit: 10)).valueOrNull!) t.id],
+      ['mine'],
+    );
+    expect(
+      [for (final t in (await repo.tripsSince(t0)).valueOrNull!) t.id],
+      ['mine'],
+    );
+    expect((await repo.getTrip('other')).valueOrNull, isNull);
+
+    user.id = null;
+    expect((await repo.listTrips(limit: 10)).valueOrNull, isEmpty);
+    expect((await repo.getTrip('mine')).valueOrNull, isNull);
   });
 }

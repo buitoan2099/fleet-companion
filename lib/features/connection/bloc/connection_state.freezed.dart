@@ -17,7 +17,10 @@ mixin _$ConnectionScreenState {
 
 /// Lựa chọn trên màn (chỉ đổi được khi chưa kết nối).
  VehicleSourceType get source; DrivingScenario get scenario;/// Trạng thái thật – lấy từ repository, không tự đặt.
- VehicleConnection get connection;
+ VehicleConnection get connection;/// `null`: chưa kiểm (chưa mở tab Bluetooth).
+ BluetoothStatus? get bluetooth; bool get scanning; List<BleDevice> get devices; String? get selectedDeviceId;/// Thiết bị kết nối thành công lần trước – hiện ở nhóm "Đã dùng" kể cả
+/// khi chưa thấy trong lần quét này.
+ LastBleDevice? get lastDevice;
 /// Create a copy of ConnectionScreenState
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -29,20 +32,20 @@ $ConnectionScreenStateCopyWith<ConnectionScreenState> get copyWith => _$Connecti
 @override
 bool operator ==(Object other) {
   final _this = this as ConnectionScreenState;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ConnectionScreenState&&(identical(other.source, _this.source) || other.source == _this.source)&&(identical(other.scenario, _this.scenario) || other.scenario == _this.scenario)&&(identical(other.connection, _this.connection) || other.connection == _this.connection));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ConnectionScreenState&&(identical(other.source, _this.source) || other.source == _this.source)&&(identical(other.scenario, _this.scenario) || other.scenario == _this.scenario)&&(identical(other.connection, _this.connection) || other.connection == _this.connection)&&(identical(other.bluetooth, _this.bluetooth) || other.bluetooth == _this.bluetooth)&&(identical(other.scanning, _this.scanning) || other.scanning == _this.scanning)&&const DeepCollectionEquality().equals(other.devices, _this.devices)&&(identical(other.selectedDeviceId, _this.selectedDeviceId) || other.selectedDeviceId == _this.selectedDeviceId)&&(identical(other.lastDevice, _this.lastDevice) || other.lastDevice == _this.lastDevice));
 }
 
 
 @override
 int get hashCode {
   final _this = this as ConnectionScreenState;
-  return Object.hash(runtimeType,_this.source,_this.scenario,_this.connection);
+  return Object.hash(runtimeType,_this.source,_this.scenario,_this.connection,_this.bluetooth,_this.scanning,const DeepCollectionEquality().hash(_this.devices),_this.selectedDeviceId,_this.lastDevice);
 }
 
 @override
 String toString() {
   final _this = this as ConnectionScreenState;
-  return 'ConnectionScreenState(source: ${_this.source}, scenario: ${_this.scenario}, connection: ${_this.connection})';
+  return 'ConnectionScreenState(source: ${_this.source}, scenario: ${_this.scenario}, connection: ${_this.connection}, bluetooth: ${_this.bluetooth}, scanning: ${_this.scanning}, devices: ${_this.devices}, selectedDeviceId: ${_this.selectedDeviceId}, lastDevice: ${_this.lastDevice})';
 }
 
 
@@ -53,7 +56,7 @@ abstract mixin class $ConnectionScreenStateCopyWith<$Res>  {
   factory $ConnectionScreenStateCopyWith(ConnectionScreenState value, $Res Function(ConnectionScreenState) _then) = _$ConnectionScreenStateCopyWithImpl;
 @useResult
 $Res call({
- VehicleSourceType source, DrivingScenario scenario, VehicleConnection connection
+ VehicleSourceType source, DrivingScenario scenario, VehicleConnection connection, BluetoothStatus? bluetooth, bool scanning, List<BleDevice> devices, String? selectedDeviceId, LastBleDevice? lastDevice
 });
 
 
@@ -70,12 +73,17 @@ class _$ConnectionScreenStateCopyWithImpl<$Res>
 
 /// Create a copy of ConnectionScreenState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? source = null,Object? scenario = null,Object? connection = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? source = null,Object? scenario = null,Object? connection = null,Object? bluetooth = freezed,Object? scanning = null,Object? devices = null,Object? selectedDeviceId = freezed,Object? lastDevice = freezed,}) {
   return _then(ConnectionScreenState(
 source: null == source ? _self.source : source // ignore: cast_nullable_to_non_nullable
 as VehicleSourceType,scenario: null == scenario ? _self.scenario : scenario // ignore: cast_nullable_to_non_nullable
 as DrivingScenario,connection: null == connection ? _self.connection : connection // ignore: cast_nullable_to_non_nullable
-as VehicleConnection,
+as VehicleConnection,bluetooth: freezed == bluetooth ? _self.bluetooth : bluetooth // ignore: cast_nullable_to_non_nullable
+as BluetoothStatus?,scanning: null == scanning ? _self.scanning : scanning // ignore: cast_nullable_to_non_nullable
+as bool,devices: null == devices ? _self.devices : devices // ignore: cast_nullable_to_non_nullable
+as List<BleDevice>,selectedDeviceId: freezed == selectedDeviceId ? _self.selectedDeviceId : selectedDeviceId // ignore: cast_nullable_to_non_nullable
+as String?,lastDevice: freezed == lastDevice ? _self.lastDevice : lastDevice // ignore: cast_nullable_to_non_nullable
+as LastBleDevice?,
   ));
 }
 /// Create a copy of ConnectionScreenState
@@ -169,10 +177,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( VehicleSourceType source,  DrivingScenario scenario,  VehicleConnection connection)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( VehicleSourceType source,  DrivingScenario scenario,  VehicleConnection connection,  BluetoothStatus? bluetooth,  bool scanning,  List<BleDevice> devices,  String? selectedDeviceId,  LastBleDevice? lastDevice)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _ConnectionScreenState() when $default != null:
-return $default(_that.source,_that.scenario,_that.connection);case _:
+return $default(_that.source,_that.scenario,_that.connection,_that.bluetooth,_that.scanning,_that.devices,_that.selectedDeviceId,_that.lastDevice);case _:
   return orElse();
 
 }
@@ -190,10 +198,10 @@ return $default(_that.source,_that.scenario,_that.connection);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( VehicleSourceType source,  DrivingScenario scenario,  VehicleConnection connection)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( VehicleSourceType source,  DrivingScenario scenario,  VehicleConnection connection,  BluetoothStatus? bluetooth,  bool scanning,  List<BleDevice> devices,  String? selectedDeviceId,  LastBleDevice? lastDevice)  $default,) {final _that = this;
 switch (_that) {
 case _ConnectionScreenState():
-return $default(_that.source,_that.scenario,_that.connection);case _:
+return $default(_that.source,_that.scenario,_that.connection,_that.bluetooth,_that.scanning,_that.devices,_that.selectedDeviceId,_that.lastDevice);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -210,10 +218,10 @@ return $default(_that.source,_that.scenario,_that.connection);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( VehicleSourceType source,  DrivingScenario scenario,  VehicleConnection connection)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( VehicleSourceType source,  DrivingScenario scenario,  VehicleConnection connection,  BluetoothStatus? bluetooth,  bool scanning,  List<BleDevice> devices,  String? selectedDeviceId,  LastBleDevice? lastDevice)?  $default,) {final _that = this;
 switch (_that) {
 case _ConnectionScreenState() when $default != null:
-return $default(_that.source,_that.scenario,_that.connection);case _:
+return $default(_that.source,_that.scenario,_that.connection,_that.bluetooth,_that.scanning,_that.devices,_that.selectedDeviceId,_that.lastDevice);case _:
   return null;
 
 }
@@ -224,8 +232,8 @@ return $default(_that.source,_that.scenario,_that.connection);case _:
 /// @nodoc
 
 
-class _ConnectionScreenState implements ConnectionScreenState {
-  const _ConnectionScreenState({this.source = VehicleSourceType.simulator, this.scenario = DrivingScenario.city, this.connection = const VehicleConnection.disconnected()});
+class _ConnectionScreenState extends ConnectionScreenState {
+  const _ConnectionScreenState({this.source = VehicleSourceType.simulator, this.scenario = DrivingScenario.city, this.connection = const VehicleConnection.disconnected(), this.bluetooth, this.scanning = false,  List<BleDevice> devices = const <BleDevice>[], this.selectedDeviceId, this.lastDevice}): _devices = devices,super._();
   
 
 /// Lựa chọn trên màn (chỉ đổi được khi chưa kết nối).
@@ -233,6 +241,20 @@ class _ConnectionScreenState implements ConnectionScreenState {
 @override@JsonKey() final  DrivingScenario scenario;
 /// Trạng thái thật – lấy từ repository, không tự đặt.
 @override@JsonKey() final  VehicleConnection connection;
+/// `null`: chưa kiểm (chưa mở tab Bluetooth).
+@override final  BluetoothStatus? bluetooth;
+@override@JsonKey() final  bool scanning;
+ final  List<BleDevice> _devices;
+@override@JsonKey() List<BleDevice> get devices {
+  if (_devices is EqualUnmodifiableListView) return _devices;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_devices);
+}
+
+@override final  String? selectedDeviceId;
+/// Thiết bị kết nối thành công lần trước – hiện ở nhóm "Đã dùng" kể cả
+/// khi chưa thấy trong lần quét này.
+@override final  LastBleDevice? lastDevice;
 
 /// Create a copy of ConnectionScreenState
 /// with the given fields replaced by the non-null parameter values.
@@ -244,18 +266,18 @@ _$ConnectionScreenStateCopyWith<_ConnectionScreenState> get copyWith => __$Conne
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ConnectionScreenState&&(identical(other.source, source) || other.source == source)&&(identical(other.scenario, scenario) || other.scenario == scenario)&&(identical(other.connection, connection) || other.connection == connection));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ConnectionScreenState&&(identical(other.source, source) || other.source == source)&&(identical(other.scenario, scenario) || other.scenario == scenario)&&(identical(other.connection, connection) || other.connection == connection)&&(identical(other.bluetooth, bluetooth) || other.bluetooth == bluetooth)&&(identical(other.scanning, scanning) || other.scanning == scanning)&&const DeepCollectionEquality().equals(other.devices, _devices)&&(identical(other.selectedDeviceId, selectedDeviceId) || other.selectedDeviceId == selectedDeviceId)&&(identical(other.lastDevice, lastDevice) || other.lastDevice == lastDevice));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,source,scenario,connection);
+    return Object.hash(runtimeType,source,scenario,connection,bluetooth,scanning,const DeepCollectionEquality().hash(_devices),selectedDeviceId,lastDevice);
 }
 
 @override
 String toString() {
-    return 'ConnectionScreenState(source: $source, scenario: $scenario, connection: $connection)';
+    return 'ConnectionScreenState(source: $source, scenario: $scenario, connection: $connection, bluetooth: $bluetooth, scanning: $scanning, devices: $devices, selectedDeviceId: $selectedDeviceId, lastDevice: $lastDevice)';
 }
 
 
@@ -266,7 +288,7 @@ abstract mixin class _$ConnectionScreenStateCopyWith<$Res> implements $Connectio
   factory _$ConnectionScreenStateCopyWith(_ConnectionScreenState value, $Res Function(_ConnectionScreenState) _then) = __$ConnectionScreenStateCopyWithImpl;
 @override @useResult
 $Res call({
- VehicleSourceType source, DrivingScenario scenario, VehicleConnection connection
+ VehicleSourceType source, DrivingScenario scenario, VehicleConnection connection, BluetoothStatus? bluetooth, bool scanning, List<BleDevice> devices, String? selectedDeviceId, LastBleDevice? lastDevice
 });
 
 
@@ -283,12 +305,17 @@ class __$ConnectionScreenStateCopyWithImpl<$Res>
 
 /// Create a copy of ConnectionScreenState
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? source = null,Object? scenario = null,Object? connection = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? source = null,Object? scenario = null,Object? connection = null,Object? bluetooth = freezed,Object? scanning = null,Object? devices = null,Object? selectedDeviceId = freezed,Object? lastDevice = freezed,}) {
   return _then(_ConnectionScreenState(
 source: null == source ? _self.source : source // ignore: cast_nullable_to_non_nullable
 as VehicleSourceType,scenario: null == scenario ? _self.scenario : scenario // ignore: cast_nullable_to_non_nullable
 as DrivingScenario,connection: null == connection ? _self.connection : connection // ignore: cast_nullable_to_non_nullable
-as VehicleConnection,
+as VehicleConnection,bluetooth: freezed == bluetooth ? _self.bluetooth : bluetooth // ignore: cast_nullable_to_non_nullable
+as BluetoothStatus?,scanning: null == scanning ? _self.scanning : scanning // ignore: cast_nullable_to_non_nullable
+as bool,devices: null == devices ? _self._devices : devices // ignore: cast_nullable_to_non_nullable
+as List<BleDevice>,selectedDeviceId: freezed == selectedDeviceId ? _self.selectedDeviceId : selectedDeviceId // ignore: cast_nullable_to_non_nullable
+as String?,lastDevice: freezed == lastDevice ? _self.lastDevice : lastDevice // ignore: cast_nullable_to_non_nullable
+as LastBleDevice?,
   ));
 }
 

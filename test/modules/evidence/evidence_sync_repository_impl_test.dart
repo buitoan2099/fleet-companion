@@ -13,6 +13,8 @@ import 'package:fleet_companion/shared/database/app_database.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../helpers/fake_current_user.dart';
+
 class _MockClient extends Mock implements UploadsClient;
 
 DioException _status(int code) => DioException(
@@ -27,6 +29,7 @@ void main() {
   late _MockClient client;
   late EvidenceSignals signals;
   late EvidenceSyncRepositoryImpl repo;
+  late FakeCurrentUser user;
 
   /// File thử 2500 byte, chunk 1000.
   final bytes = Uint8List.fromList([for (var i = 0; i < 2500; i++) i % 251]);
@@ -50,10 +53,12 @@ void main() {
     db = AppDatabase(NativeDatabase.memory());
     client = _MockClient();
     signals = EvidenceSignals();
+    user = FakeCurrentUser();
     repo = EvidenceSyncRepositoryImpl.withOptions(
       db,
       client,
       signals,
+      user,
       root: () async => root,
     );
     await File('${root.path}/inc/e1.mp4').create(recursive: true);
@@ -71,30 +76,46 @@ void main() {
     String? uploadId,
     int uploaded = 0,
     int? size,
-  }) => db
-      .into(db.evidenceItems)
-      .insert(
-        EvidenceItemsCompanion.insert(
-          id: 'e1',
-          incidentId: 'inc',
-          path: 'inc/e1.mp4',
-          fileName: 'e1.mp4',
-          mime: 'video/mp4',
-          sizeBytes: size ?? bytes.length,
-          sha256: Value(sha == 'use-hash' ? hash : sha),
-          state: state,
-          uploadId: Value(uploadId),
-          uploadedBytes: Value(uploaded),
-          chunkSize: const Value(1000),
-          createdAtMs: 0,
-        ),
-      );
+  }) async {
+    // File luôn thuộc một sự cố; test không tự tạo → sự cố đã gửi của 'u1'.
+    await db
+        .into(db.incidents)
+        .insert(
+          IncidentsCompanion.insert(
+            id: 'inc',
+            type: 'dtc',
+            occurredAtMs: 0,
+            submittedAtMs: const Value(1),
+            ownerId: const Value('u1'),
+          ),
+          mode: InsertMode.insertOrIgnore,
+        );
+    await db
+        .into(db.evidenceItems)
+        .insert(
+          EvidenceItemsCompanion.insert(
+            id: 'e1',
+            incidentId: 'inc',
+            path: 'inc/e1.mp4',
+            fileName: 'e1.mp4',
+            mime: 'video/mp4',
+            sizeBytes: size ?? bytes.length,
+            sha256: Value(sha == 'use-hash' ? hash : sha),
+            state: state,
+            uploadId: Value(uploadId),
+            uploadedBytes: Value(uploaded),
+            chunkSize: const Value(1000),
+            createdAtMs: 0,
+          ),
+        );
+  }
 
   /// Sự cố 'inc'; [submitted] = đã bấm "Gửi sự cố".
   Future<void> incident({
     int meta = 1,
     int synced = 0,
     bool submitted = true,
+    String? owner = 'u1',
   }) => db
       .into(db.incidents)
       .insert(
@@ -105,6 +126,7 @@ void main() {
           metaVersion: Value(meta),
           syncedMetaVersion: Value(synced),
           submittedAtMs: Value(submitted ? 1 : null),
+          ownerId: Value(owner),
         ),
       );
 
@@ -258,6 +280,130 @@ void main() {
       expect((await repo.pendingIncidents()).valueOrNull, ['inc']);
       expect(await repo.uploadIncident('inc'), const Ok(false));
       expect((await repo.pendingIncidents()).valueOrNull, isEmpty);
+    });
+  });
+
+  group('chủ dữ liệu', () {
+    setUpAll(() {
+      registerFallbackValue(
+        IncidentUploadDto(type: '', occurredAt: DateTime(2026)),
+      );
+    });
+
+    /// Sự cố [id] của [owner] + một file ở [state].
+    Future<void> owned(
+      String id,
+      String? owner, {
+      String state = 'hashed',
+      bool submitted = true,
+      int meta = 1,
+      int synced = 1,
+    }) async {
+      await db
+          .into(db.incidents)
+          .insert(
+            IncidentsCompanion.insert(
+              id: id,
+              type: 'dtc',
+              occurredAtMs: 0,
+              metaVersion: Value(meta),
+              syncedMetaVersion: Value(synced),
+              submittedAtMs: Value(submitted ? 1 : null),
+              ownerId: Value(owner),
+            ),
+          );
+      final file = File('${root.path}/$id/f-$id.jpg');
+      await file.create(recursive: true);
+      await file.writeAsBytes([1, 2, 3]);
+      await db
+          .into(db.evidenceItems)
+          .insert(
+            EvidenceItemsCompanion.insert(
+              id: 'f-$id',
+              incidentId: id,
+              path: '$id/f-$id.jpg',
+              fileName: 'f.jpg',
+              mime: 'image/jpeg',
+              sizeBytes: 3,
+              sha256: const Value('x'),
+              state: state,
+              createdAtMs: 0,
+            ),
+          );
+    }
+
+    test('pending chỉ gồm sự cố / file của người đang đăng nhập', () async {
+      await owned('mine', 'u1', synced: 0);
+      await owned('other', 'u2', synced: 0);
+      await owned('none', null, synced: 0);
+
+      expect((await repo.pendingIncidents()).valueOrNull, ['mine']);
+      expect((await repo.pendingEvidence()).valueOrNull, ['f-mine']);
+
+      user.id = null;
+      expect((await repo.pendingIncidents()).valueOrNull, isEmpty);
+      expect((await repo.pendingEvidence()).valueOrNull, isEmpty);
+    });
+
+    test(
+      'không gửi sự cố / file của người khác (đổi tài khoản giữa vòng)',
+      () async {
+        await owned('other', 'u2', synced: 0);
+
+        expect((await repo.uploadIncident('other')).valueOrNull, isFalse);
+        expect((await repo.uploadStep('f-other')).valueOrNull, isFalse);
+        verifyNever(() => client.putIncident(any(), any()));
+        verifyNever(() => client.create(any()));
+      },
+    );
+
+    test('claimUnowned gán chủ cho sự cố chưa có chủ (cả nháp)', () async {
+      await owned('none', null);
+      await owned('draft', null, submitted: false);
+      await owned('other', 'u2');
+
+      expect((await repo.claimUnowned('u1')).valueOrNull, 2);
+      final owners = {
+        for (final r in await db.select(db.incidents).get()) r.id: r.ownerId,
+      };
+      expect(owners, {'none': 'u1', 'draft': 'u1', 'other': 'u2'});
+    });
+
+    test('pendingCountByOwner: thông tin chưa gửi hoặc còn file; bỏ nháp / xong / chưa có chủ', () async {
+      await owned('a-meta', 'u1', state: 'verified', synced: 0);
+      await owned('a-file', 'u1', state: 'uploading');
+      await owned('a-done', 'u1', state: 'verified');
+      await owned('a-draft', 'u1', submitted: false, synced: 0);
+      await owned('b-file', 'u2');
+      await owned('none', null, synced: 0);
+
+      expect((await repo.pendingCountByOwner()).valueOrNull, {
+        'u1': 2,
+        'u2': 1,
+      });
+    });
+
+    test('discardPending xoá sự cố chưa xong + file trên máy, giữ nháp và sự cố đã xong', () async {
+      await owned('b-file', 'u2', state: 'uploading');
+      await owned('b-done', 'u2', state: 'verified');
+      await owned('b-draft', 'u2', submitted: false, synced: 0);
+      await owned('a-file', 'u1');
+      var notified = 0;
+      final sub = signals.changes.listen((_) => notified++);
+      addTearDown(sub.cancel);
+
+      expect((await repo.discardPending('u2')).valueOrNull, 1);
+      await pumpEventQueue();
+
+      final left = {for (final r in await db.select(db.incidents).get()) r.id};
+      expect(left, {'b-done', 'b-draft', 'a-file'});
+      expect(
+        (await db.select(db.evidenceItems).get()).map((e) => e.id),
+        isNot(contains('f-b-file')),
+      );
+      expect(File('${root.path}/b-file/f-b-file.jpg').existsSync(), isFalse);
+      expect(File('${root.path}/b-draft/f-b-draft.jpg').existsSync(), isTrue);
+      expect(notified, 1);
     });
   });
 }

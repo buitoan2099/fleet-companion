@@ -278,6 +278,21 @@ enum class TripState(val raw: Int) {
   }
 }
 
+enum class BluetoothState(val raw: Int) {
+  ON(0),
+  OFF(1),
+  UNAUTHORIZED(2),
+  UNSUPPORTED(3);
+
+  companion object {
+    private val pigeonValues = values()
+
+    fun ofRaw(raw: Int): BluetoothState? {
+      return pigeonValues.getOrNull(raw)
+    }
+  }
+}
+
 /**
  * Thông tin cố định của xe, đọc một lần sau khi kết nối.
  *
@@ -661,6 +676,65 @@ data class TripStatus (
     return "TripStatus(tripId=$tripId, startedAtMs=$startedAtMs, lastSeq=$lastSeq, state=$state, pausedMs=$pausedMs, reason=$reason, interruptedAtMs=$interruptedAtMs)"
   }
 }
+
+/**
+ * Một thiết bị BLE thấy khi quét.
+ *
+ * Generated class from Pigeon that represents data sent in messages.
+ */
+data class BleDevice (
+  /**
+   * Android: địa chỉ MAC. iOS: `CBPeripheral.identifier` (UUID riêng cho app,
+   * không phải MAC) → "thiết bị đã dùng" lưu theo từng nền tảng.
+   */
+  val id: String,
+  val name: String? = null,
+  /** dBm, càng gần 0 càng gần. */
+  val rssi: Long,
+  /** Quảng bá service UUID OBD hay gặp, hoặc tên gợi ý (OBD, ELM, V-LINK, iCar). */
+  val likelyObd: Boolean
+)
+ {
+  companion object {
+    fun fromList(pigeonVar_list: List<Any?>): BleDevice {
+      val id = pigeonVar_list[0] as String
+      val name = pigeonVar_list[1] as String?
+      val rssi = pigeonVar_list[2] as Long
+      val likelyObd = pigeonVar_list[3] as Boolean
+      return BleDevice(id, name, rssi, likelyObd)
+    }
+  }
+  fun toList(): List<Any?> {
+    return listOf(
+      id,
+      name,
+      rssi,
+      likelyObd,
+    )
+  }
+  override fun equals(other: Any?): Boolean {
+    if (other == null || other.javaClass != javaClass) {
+      return false
+    }
+    if (this === other) {
+      return true
+    }
+    val other = other as BleDevice
+    return VehicleLinkApiPigeonUtils.deepEquals(this.id, other.id) && VehicleLinkApiPigeonUtils.deepEquals(this.name, other.name) && VehicleLinkApiPigeonUtils.deepEquals(this.rssi, other.rssi) && VehicleLinkApiPigeonUtils.deepEquals(this.likelyObd, other.likelyObd)
+  }
+
+  override fun hashCode(): Int {
+    var result = javaClass.hashCode()
+    result = 31 * result + VehicleLinkApiPigeonUtils.deepHash(this.id)
+    result = 31 * result + VehicleLinkApiPigeonUtils.deepHash(this.name)
+    result = 31 * result + VehicleLinkApiPigeonUtils.deepHash(this.rssi)
+    result = 31 * result + VehicleLinkApiPigeonUtils.deepHash(this.likelyObd)
+    return result
+  }
+  override fun toString(): String {
+    return "BleDevice(id=$id, name=$name, rssi=$rssi, likelyObd=$likelyObd)"
+  }
+}
 private open class VehicleLinkApiPigeonCodec : StandardMessageCodec() {
   override fun readValueOfType(type: Byte, buffer: ByteBuffer): Any? {
     return when (type) {
@@ -690,33 +764,43 @@ private open class VehicleLinkApiPigeonCodec : StandardMessageCodec() {
         }
       }
       134.toByte() -> {
-        (readValue(buffer) as? List<Any?>)?.let {
-          VehicleInfo.fromList(it)
+        (readValue(buffer) as Long?)?.let {
+          BluetoothState.ofRaw(it.toInt())
         }
       }
       135.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          TelemetrySnapshot.fromList(it)
+          VehicleInfo.fromList(it)
         }
       }
       136.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          LocationPermissionStatus.fromList(it)
+          TelemetrySnapshot.fromList(it)
         }
       }
       137.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          TripConfig.fromList(it)
+          LocationPermissionStatus.fromList(it)
         }
       }
       138.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          TrackPoint.fromList(it)
+          TripConfig.fromList(it)
         }
       }
       139.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
+          TrackPoint.fromList(it)
+        }
+      }
+      140.toByte() -> {
+        (readValue(buffer) as? List<Any?>)?.let {
           TripStatus.fromList(it)
+        }
+      }
+      141.toByte() -> {
+        (readValue(buffer) as? List<Any?>)?.let {
+          BleDevice.fromList(it)
         }
       }
       else -> super.readValueOfType(type, buffer)
@@ -744,28 +828,36 @@ private open class VehicleLinkApiPigeonCodec : StandardMessageCodec() {
         stream.write(133)
         writeValue(stream, value.raw.toLong())
       }
-      is VehicleInfo -> {
+      is BluetoothState -> {
         stream.write(134)
-        writeValue(stream, value.toList())
+        writeValue(stream, value.raw.toLong())
       }
-      is TelemetrySnapshot -> {
+      is VehicleInfo -> {
         stream.write(135)
         writeValue(stream, value.toList())
       }
-      is LocationPermissionStatus -> {
+      is TelemetrySnapshot -> {
         stream.write(136)
         writeValue(stream, value.toList())
       }
-      is TripConfig -> {
+      is LocationPermissionStatus -> {
         stream.write(137)
         writeValue(stream, value.toList())
       }
-      is TrackPoint -> {
+      is TripConfig -> {
         stream.write(138)
         writeValue(stream, value.toList())
       }
-      is TripStatus -> {
+      is TrackPoint -> {
         stream.write(139)
+        writeValue(stream, value.toList())
+      }
+      is TripStatus -> {
+        stream.write(140)
+        writeValue(stream, value.toList())
+      }
+      is BleDevice -> {
+        stream.write(141)
         writeValue(stream, value.toList())
       }
       else -> super.writeValue(stream, value)
@@ -776,18 +868,30 @@ private open class VehicleLinkApiPigeonCodec : StandardMessageCodec() {
 val VehicleLinkApiPigeonMethodCodec = StandardMethodCodec(VehicleLinkApiPigeonCodec())
 
 
-/** Generated interface from Pigeon that represents a handler of messages from Flutter. */
+/**
+ * Lỗi trả về là `PlatformException.code`; danh sách + ý nghĩa mã:
+ * `VehicleLinkErrorCode` (lib/src/vehicle_link_error_code.dart). Native ném
+ * bằng hằng `ErrorCode` (Kotlin / Swift), không gõ chuỗi.
+ *
+ * Generated interface from Pigeon that represents a handler of messages from Flutter.
+ */
 interface VehicleLinkHostApi {
-  suspend fun connect(source: SourceType, scenario: DrivingScenario)
+  /**
+   * Lỗi (BLE): 'NOT_SUPPORTED' (máy không có BLE), 'BLUETOOTH_OFF',
+   * 'PERMISSION_DENIED' (message 'bluetooth'), 'CONNECT_FAILED',
+   * 'DEVICE_INCOMPATIBLE', 'VEHICLE_NOT_RESPONDING'.
+   */
+  suspend fun connect(source: SourceType, scenario: DrivingScenario, deviceId: String?)
   fun disconnect()
   fun isConnected(): Boolean
-  /**lay thong tin phuong tien. Loi 'NOT_CONNECTED' neu chua ket noi */
+  /** Thông tin cố định của xe. Lỗi: 'NOT_CONNECTED' nếu chưa kết nối. */
   suspend fun getVehicleInfo(): VehicleInfo
-  /**doc so lieu */
+  /** Đọc số liệu một lần. Lỗi: 'NOT_CONNECTED' nếu chưa kết nối. */
   suspend fun readTelemetry(): TelemetrySnapshot
   /** Chu kỳ telemetry (ms). Native kẹp vào [100, 2000]; đang tick thì đổi ngay. */
   fun setTelemetryPeriod(periodMs: Long)
   fun checkLocationPermission(): LocationPermissionStatus
+  /** Lỗi (Android): 'NO_ACTIVITY', 'REQUEST_IN_PROGRESS'. */
   suspend fun requestLocationPermission(background: Boolean): LocationPermissionStatus
   fun openAppSettings()
   /**
@@ -795,9 +899,15 @@ interface VehicleLinkHostApi {
    * UNUserNotificationCenter). Android < 13: theo công tắc thông báo của app.
    */
   suspend fun checkNotificationPermission(): NotificationAccess
-  /** Hiện hộp thoại hệ thống nếu còn hỏi được; không thì trả trạng thái hiện tại. */
+  /**
+   * Hiện hộp thoại hệ thống nếu còn hỏi được; không thì trả trạng thái hiện tại.
+   * Lỗi (Android): 'NO_ACTIVITY', 'REQUEST_IN_PROGRESS'.
+   */
   suspend fun requestNotificationPermission(): NotificationAccess
-  /** Lỗi: 'PERMISSION_DENIED' (chưa có whenInUse), 'GPS_OFF', 'TRIP_ACTIVE'. */
+  /**
+   * Lỗi: 'PERMISSION_DENIED' (chưa có whenInUse), 'GPS_OFF', 'TRIP_ACTIVE',
+   * 'START_FAILED'.
+   */
   suspend fun startTrip(config: TripConfig): String
   suspend fun stopTrip()
   /**
@@ -819,10 +929,30 @@ interface VehicleLinkHostApi {
   suspend fun deleteTripJournal(tripId: String)
   /**
    * `true` một lần sau khi người dùng bấm thông báo chuyến đi (đang ghi /
-   * gián đoạn) để mở app; đọc xong thì xoá. App gọi khi khởi động và mỗi lần
-   * quay lại từ nền. iOS luôn `false` (không có thông báo chuyến đi).
+   * gián đoạn; iOS cả Live Activity) để mở app; đọc xong thì xoá. App gọi
+   * khi khởi động và mỗi lần quay lại từ nền.
    */
   fun consumeOpenTripRequest(): Boolean
+  /**
+   * @async: iOS chỉ biết trạng thái thật sau callback
+   * `centralManagerDidUpdateState` đầu tiên.
+   */
+  suspend fun bluetoothState(): BluetoothState
+  /**
+   * Quyền quét + kết nối: Android 12+ SCAN/CONNECT, ≤ 11 vị trí; iOS hỏi khi
+   * tạo CBCentralManager lần đầu. `true` = đã đủ quyền.
+   * Lỗi (Android): 'NO_ACTIVITY', 'REQUEST_IN_PROGRESS'.
+   */
+  suspend fun requestBluetoothPermission(): Boolean
+  /**
+   * Quét [timeoutMs] rồi tự dừng; kết quả qua `streamBleDevices`. Gọi lại khi
+   * đang quét → quét lại từ đầu. @async: iOS phải chờ biết trạng thái
+   * Bluetooth trước khi quét.
+   * Lỗi: 'BLUETOOTH_OFF', 'PERMISSION_DENIED' (message 'bluetooth'),
+   * 'NOT_SUPPORTED' (máy không có BLE).
+   */
+  suspend fun startBleScan(timeoutMs: Long)
+  fun stopBleScan()
 
   companion object {
     /** The codec used by VehicleLinkHostApi. */
@@ -840,9 +970,10 @@ interface VehicleLinkHostApi {
             val args = message as List<Any?>
             val sourceArg = args[0] as SourceType
             val scenarioArg = args[1] as DrivingScenario
+            val deviceIdArg = args[2] as String?
             CoroutineScope(Dispatchers.Main).launch {
               val wrapped: List<Any?> = try {
-                api.connect(sourceArg, scenarioArg)
+                api.connect(sourceArg, scenarioArg, deviceIdArg)
                 listOf(null)
               } catch (exception: Throwable) {
                 VehicleLinkApiPigeonUtils.wrapError(exception)
@@ -1166,6 +1297,76 @@ interface VehicleLinkHostApi {
           channel.setMessageHandler(null)
         }
       }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.vehicle_link.VehicleLinkHostApi.bluetoothState$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            CoroutineScope(Dispatchers.Main).launch {
+              val wrapped: List<Any?> = try {
+                listOf(api.bluetoothState())
+              } catch (exception: Throwable) {
+                VehicleLinkApiPigeonUtils.wrapError(exception)
+              }
+              reply.reply(wrapped)
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.vehicle_link.VehicleLinkHostApi.requestBluetoothPermission$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            CoroutineScope(Dispatchers.Main).launch {
+              val wrapped: List<Any?> = try {
+                listOf(api.requestBluetoothPermission())
+              } catch (exception: Throwable) {
+                VehicleLinkApiPigeonUtils.wrapError(exception)
+              }
+              reply.reply(wrapped)
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.vehicle_link.VehicleLinkHostApi.startBleScan$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val timeoutMsArg = args[0] as Long
+            CoroutineScope(Dispatchers.Main).launch {
+              val wrapped: List<Any?> = try {
+                api.startBleScan(timeoutMsArg)
+                listOf(null)
+              } catch (exception: Throwable) {
+                VehicleLinkApiPigeonUtils.wrapError(exception)
+              }
+              reply.reply(wrapped)
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.vehicle_link.VehicleLinkHostApi.stopBleScan$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            val wrapped: List<Any?> = try {
+              api.stopBleScan()
+              listOf(null)
+            } catch (exception: Throwable) {
+              VehicleLinkApiPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
     }
   }
 }
@@ -1177,7 +1378,7 @@ class VehicleLinkFlutterApi(private val binaryMessenger: BinaryMessenger, privat
       VehicleLinkApiPigeonCodec()
     }
   }
-  /**Bao trang thai ket noi thay doi */
+  /** Báo trạng thái kết nối thay đổi. */
   suspend fun onConnectionChanged(connectedArg: Boolean, reasonArg: String?)
 {
     val separatedMessageChannelSuffix = if (messageChannelSuffix.isNotEmpty()) ".$messageChannelSuffix" else ""
@@ -1340,6 +1541,51 @@ abstract class StreamTrackPointsStreamHandler : VehicleLinkApiPigeonEventChannel
 
   // Implement methods from VehicleLinkApiPigeonEventChannelWrapper
   override fun onListen(p0: Any?, sink: PigeonEventSink<TrackPoint>) {}
+
+  override fun onCancel(p0: Any?) {}
+}
+      
+/** A typed channel for communicating with the Flutter application using asynchronous event streams. */
+class StreamBleDevicesEventChannel(messenger: BinaryMessenger, instanceName: String = "") {
+  private val channel: EventChannel
+
+  init {
+    var channelName = "dev.flutter.pigeon.vehicle_link.VehicleLinkEventApi.streamBleDevices"
+    if (instanceName.isNotEmpty()) {
+      channelName += ".$instanceName"
+    }
+    channel = EventChannel(messenger, channelName, VehicleLinkApiPigeonMethodCodec)
+  }
+
+  /**
+   * Sets the stream handler for this channel, replacing any previous handler.
+   *
+   * Pass `null` to remove the event channel registration.
+   */
+  fun setStreamHandler(streamHandler: StreamBleDevicesStreamHandler?) {
+    val internalHandler = streamHandler?.let { VehicleLinkApiPigeonStreamHandler<List<BleDevice>>(it) }
+    channel.setStreamHandler(internalHandler)
+  }
+}
+
+abstract class StreamBleDevicesStreamHandler : VehicleLinkApiPigeonEventChannelWrapper<List<BleDevice>> {
+  companion object {
+    /**
+     * Creates and returns a new event channel that calls the provided stream handler.
+     *
+     * The returned channel can be stored to allow changing or removing the stream handler.
+     * If the handler will not be changed for the lifetime of the engine associated with the messenger,
+     * the return value can be ignored.
+     */
+    fun register(messenger: BinaryMessenger, streamHandler: StreamBleDevicesStreamHandler, instanceName: String = ""): StreamBleDevicesEventChannel {
+      val channel = StreamBleDevicesEventChannel(messenger, instanceName)
+      channel.setStreamHandler(streamHandler)
+      return channel
+    }
+  }
+
+  // Implement methods from VehicleLinkApiPigeonEventChannelWrapper
+  override fun onListen(p0: Any?, sink: PigeonEventSink<List<BleDevice>>) {}
 
   override fun onCancel(p0: Any?) {}
 }

@@ -15,6 +15,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:vehicle_link/vehicle_link.dart' as link;
 
+import '../../helpers/fake_current_user.dart';
+
 class _MockTrips extends Mock implements TripRepository;
 
 class _MockClient extends Mock implements link.VehicleLinkClient;
@@ -49,6 +51,7 @@ void main() {
   late _MockApi api;
   late StreamController<TripStatus?> status;
   late TripSyncRepositoryImpl repo;
+  late FakeCurrentUser user;
 
   /// Journal giả của native: tripId → điểm.
   late Map<String, List<TrackPoint>> journal;
@@ -66,6 +69,7 @@ void main() {
     status = StreamController<TripStatus?>.broadcast();
     journal = {};
     current = null;
+    user = FakeCurrentUser();
 
     when(() => trips.watchStatus()).thenAnswer((_) => status.stream);
     when(() => trips.refresh()).thenAnswer((_) async => Ok(current));
@@ -105,6 +109,7 @@ void main() {
         trips,
         client,
         api,
+        user,
         now: () => _t0.add(const Duration(hours: 1)),
         importEvery: const Duration(hours: 1),
         batchSize: batchSize,
@@ -557,6 +562,7 @@ void main() {
               status: 'finished',
               lastSeq: const Value(3),
               syncedSeq: Value(synced ? 3 : 1),
+              ownerId: const Value('u1'),
               metaVersion: const Value(2),
               syncedMetaVersion: Value(metaSynced ? 2 : 1),
               journalDeleted: Value(journalDeleted),
@@ -593,6 +599,152 @@ void main() {
       for (final id in ['recent', 'unsynced', 'meta', 'journal']) {
         expect(await seqs(id), [1, 2, 3], reason: id);
       }
+    });
+  });
+
+  group('chủ dữ liệu', () {
+    /// Chuyến kết thúc, [pending] = còn điểm chưa gửi.
+    Future<void> owned(
+      String id,
+      String? owner, {
+      bool pending = true,
+      bool journalDeleted = true,
+    }) async {
+      await db
+          .into(db.tripRecords)
+          .insert(
+            TripRecordsCompanion.insert(
+              id: id,
+              startedAtMs: 0,
+              endedAtMs: const Value(1),
+              status: 'finished',
+              lastSeq: const Value(2),
+              syncedSeq: Value(pending ? 0 : 2),
+              metaVersion: const Value(1),
+              syncedMetaVersion: const Value(1),
+              journalDeleted: Value(journalDeleted),
+              ownerId: Value(owner),
+            ),
+          );
+      for (final seq in [1, 2]) {
+        await db.into(db.tripPoints).insert(_p(seq).toCompanion(id));
+      }
+    }
+
+    test('chuyến mới mang chủ là người đang đăng nhập', () async {
+      journal['t1'] = [_p(1)];
+      build();
+      nativeStatus(recording('t1'));
+      await settle();
+
+      expect((await row('t1'))!.ownerId, 'u1');
+    });
+
+    test('chưa đăng nhập (journal sót lúc mở app) → chưa có chủ', () async {
+      journal['old'] = [_p(1)];
+      user.id = null;
+      build();
+      await settle();
+
+      expect((await row('old'))!.ownerId, isNull);
+    });
+
+    test('pendingUploads chỉ trả chuyến của người đang đăng nhập', () async {
+      await owned('mine', 'u1');
+      await owned('other', 'u2');
+      await owned('none', null);
+      await owned('done', 'u1', pending: false);
+      build();
+      await settle();
+
+      expect((await repo.pendingUploads()).valueOrNull, ['mine']);
+      user.id = null;
+      expect((await repo.pendingUploads()).valueOrNull, isEmpty);
+    });
+
+    test(
+      'uploadStep không gửi chuyến của người khác (đổi tài khoản giữa vòng)',
+      () async {
+        await owned('other', 'u2');
+        build();
+        await settle();
+
+        expect((await repo.uploadStep('other')).valueOrNull, isFalse);
+        verifyNever(() => api.putPoints(any(), any()));
+      },
+    );
+
+    test(
+      'claimUnowned gán chủ cho chuyến chưa có chủ, không đụng chuyến khác',
+      () async {
+        await owned('none', null);
+        await owned('other', 'u2');
+        build();
+        await settle();
+
+        expect((await repo.claimUnowned('u1')).valueOrNull, 1);
+        expect((await row('none'))!.ownerId, 'u1');
+        expect((await row('other'))!.ownerId, 'u2');
+      },
+    );
+
+    test(
+      'pendingCountByOwner đếm theo chủ, bỏ chuyến chưa có chủ / đã xong',
+      () async {
+        await owned('a1', 'u1');
+        await owned('b1', 'u2');
+        await owned('b2', 'u2');
+        await owned('b3', 'u2', pending: false);
+        await owned('none', null);
+        build();
+        await settle();
+
+        expect((await repo.pendingCountByOwner()).valueOrNull, {
+          'u1': 1,
+          'u2': 2,
+        });
+      },
+    );
+
+    test(
+      'discardPending xoá chuyến chưa gửi + điểm + journal, giữ chuyến đã gửi',
+      () async {
+        await owned('b1', 'u2', journalDeleted: false);
+        journal['b1'] = [_p(1), _p(2)];
+        await owned('b2', 'u2', pending: false);
+        await owned('a1', 'u1');
+        current = null;
+        build();
+        await settle();
+
+        expect((await repo.discardPending('u2')).valueOrNull, 1);
+        expect(await row('b1'), isNull);
+        expect(await seqs('b1'), isEmpty);
+        expect(journal.containsKey('b1'), isFalse);
+        expect(await row('b2'), isNotNull);
+        expect(await row('a1'), isNotNull);
+      },
+    );
+
+    test('discardPending giữ chuyến đang ghi trên máy', () async {
+      journal['t1'] = [_p(1)];
+      build();
+      nativeStatus(recording('t1'));
+      await settle();
+
+      expect((await repo.discardPending('u1')).valueOrNull, 0);
+      expect(await row('t1'), isNotNull);
+    });
+
+    test('xoá journal lỗi → giữ hàng (không để journal nhập lại thành chuyến không chủ)', () async {
+      await owned('b1', 'u2', journalDeleted: false);
+      build();
+      await settle();
+      when(() => client.deleteTripJournal('b1'))
+          .thenAnswer((_) async => throw PlatformException(code: 'IO'));
+
+      expect((await repo.discardPending('u2')).valueOrNull, 0);
+      expect(await row('b1'), isNotNull);
     });
   });
 }

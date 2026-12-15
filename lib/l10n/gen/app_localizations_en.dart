@@ -178,6 +178,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get errorTripActive => 'A trip is already being recorded';
 
   @override
+  String get errorBluetoothOff => 'Bluetooth is off. Turn it on to connect.';
+
+  @override
+  String get errorDeviceIncompatible => 'This device isn\'t an OBD-II reader';
+
+  @override
+  String get errorVehicleNotResponding =>
+      'The vehicle isn\'t responding. Turn the ignition on and try again.';
+
+  @override
   String get signIn => 'Sign in';
 
   @override
@@ -352,14 +362,56 @@ class AppLocalizationsEn extends AppLocalizations {
   String get vehicleScenarioIncidentHint => 'Harsh braking + fault code P0301';
 
   @override
-  String get vehicleBleNotSupported =>
-      'Bluetooth OBD isn\'t supported in this build yet – use the Simulator.';
-
-  @override
   String get vehicleNearbyDevices => 'Nearby BLE devices';
 
   @override
-  String get vehicleNotPaired => 'Not paired';
+  String get vehicleBleDescription =>
+      'OBD-II reader (ELM327) over Bluetooth LE';
+
+  @override
+  String get vehicleBluetoothOffHint =>
+      'Turn on Bluetooth to find OBD readers nearby.';
+
+  @override
+  String get vehicleOpenSettings => 'Open Settings';
+
+  @override
+  String get vehicleBluetoothUnauthorized => 'Bluetooth permission needed';
+
+  @override
+  String get vehicleBluetoothUnauthorizedHint =>
+      'Allow Bluetooth to find and connect to the OBD reader.';
+
+  @override
+  String get vehicleAllowBluetooth => 'Allow';
+
+  @override
+  String get vehicleBluetoothUnsupported =>
+      'This phone doesn\'t support Bluetooth LE';
+
+  @override
+  String get vehicleNoDevicesHint =>
+      'Plug the OBD reader into the car, turn the ignition on, then scan again.';
+
+  @override
+  String get vehicleScanning => 'Searching for devices…';
+
+  @override
+  String get vehicleDevicesUsed => 'Used before';
+
+  @override
+  String get vehicleDevicesObd => 'OBD readers';
+
+  @override
+  String vehicleDevicesOther(int count) {
+    return 'Other devices ($count)';
+  }
+
+  @override
+  String get vehicleNotInRange => 'Not in range';
+
+  @override
+  String get vehicleUnnamedDevice => 'Unnamed device';
 
   @override
   String vehicleSignal(int rssi) {
@@ -1042,10 +1094,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get incidentTypeOther => 'Incident';
 
   @override
-  String get evidenceHashing => 'Checking';
+  String get evidenceHashing => 'Preparing';
 
   @override
-  String get evidenceHashingDetail => 'computing SHA-256';
+  String get evidenceHashingDetail => 'preparing to upload';
 
   @override
   String get evidenceQueued => 'Queued';
@@ -1063,11 +1115,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get evidenceDraftDetail => 'saved on this device';
 
   @override
-  String get evidenceMismatch => 'Hash mismatch';
+  String get evidenceMismatch => 'Re-upload needed';
 
   @override
   String get evidenceMismatchDetail =>
-      'The server copy differs from the original – upload again';
+      'The uploaded file was corrupted – upload it again';
 
   @override
   String get evidenceMissing => 'File lost';
@@ -1078,25 +1130,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get evidenceUploaded => 'Uploaded';
-
-  @override
-  String get evidenceChunk => 'Chunk size';
-
-  @override
-  String get evidenceShaTitle => 'SHA-256';
-
-  @override
-  String get evidenceShaPending => 'Not computed yet';
-
-  @override
-  String get evidenceShaNote =>
-      'The server recomputes it after receiving every byte and compares → Verified';
-
-  @override
-  String get evidenceVerifiedNote => 'The server confirmed the SHA-256 matches';
-
-  @override
-  String get evidenceCopied => 'Copied';
 
   @override
   String get evidenceRestart => 'Upload again';
@@ -1176,5 +1209,58 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String incidentListErrors(int count) {
     return '$count failed';
+  }
+
+  @override
+  String authSignOutPending(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count items haven\'t been sent yet',
+      one: '1 item hasn\'t been sent yet',
+    );
+    return '$_temp0. They stay on this device and will be sent after you sign in to this account again.';
+  }
+
+  @override
+  String get pendingAccountsTitle => 'Unsent data from another account';
+
+  @override
+  String get pendingAccountsBody =>
+      'This device still has unsent data. Sign in to that account to continue uploading, or cancel to discard it.';
+
+  @override
+  String get pendingAccountsUnknown => 'Another account';
+
+  @override
+  String pendingAccountsCounts(int trips, int incidents) {
+    return '$trips trips · $incidents incidents';
+  }
+
+  @override
+  String get pendingAccountsSignIn => 'Sign in';
+
+  @override
+  String get pendingAccountsDiscard => 'Cancel upload';
+
+  @override
+  String get pendingAccountsDiscardTitle => 'Discard unsent data?';
+
+  @override
+  String get pendingAccountsDiscardBody =>
+      'This data will be deleted from the device and can\'t be recovered. Data already on the server is not affected.';
+
+  @override
+  String get pendingAccountsDiscardConfirm => 'Discard';
+
+  @override
+  String get pendingAccountsDiscarded => 'Unsent data discarded';
+
+  @override
+  String get uploadSheetIncidentRemoved => 'Files deleted – nothing uploaded';
+
+  @override
+  String uploadSheetIncidentDoneDeleted(int count) {
+    return 'Uploaded · $count deleted while uploading';
   }
 }

@@ -15,9 +15,7 @@ import 'package:fleet_companion/shared/ui/base/app_assets.dart';
 import 'package:fleet_companion/shared/ui/base/app_icon.dart';
 import 'package:fleet_companion/shared/ui/widgets/app_bottom_sheet.dart';
 import 'package:fleet_companion/shared/ui/widgets/app_toast.dart';
-import 'package:fleet_companion/shared/ui/widgets/section_title.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 
@@ -135,68 +133,8 @@ class _Body extends StatelessWidget {
           ),
           ProgressBar(value: e.progress),
         ],
-        _ShaCard(evidence: e),
         _Actions(evidence: e),
       ],
-    );
-  }
-}
-
-/// Hash rút gọn (8 đầu … 8 cuối). Chạm giữ → sao chép đầy đủ.
-class _ShaCard extends StatelessWidget {
-  const _ShaCard({required this.evidence});
-
-  final Evidence evidence;
-
-  @override
-  Widget build(BuildContext context) {
-    final lang = context.lang;
-    final colors = context.appColors;
-    final text = context.textTheme;
-    final hash = evidence.sha256;
-    final verified = evidence.state == EvidenceState.verified;
-    return Material(
-      color: colors.surfaceHigh,
-      borderRadius: BorderRadius.circular(AppRadius.lg),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        onLongPress: hash == null
-            ? null
-            : () async {
-                await Clipboard.setData(ClipboardData(text: hash));
-                if (!context.mounted) return;
-                AppToast.show(
-                  context,
-                  title: lang.evidenceCopied,
-                  tone: Tone.success,
-                );
-              },
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: AppSpacing.sm,
-            children: [
-              SectionTitle(lang.evidenceShaTitle),
-              Text(
-                hash == null
-                    ? lang.evidenceShaPending
-                    : '${hash.substring(0, 8)}…${hash.substring(56)}',
-                style: text.bodyMedium?.copyWith(
-                  fontFamily: 'monospace',
-                  fontSize: 13,
-                ),
-              ),
-              Text(
-                verified ? lang.evidenceVerifiedNote : lang.evidenceShaNote,
-                style: text.bodySmall?.copyWith(
-                  color: verified ? colors.success : colors.textMuted,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }

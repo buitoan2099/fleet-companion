@@ -39,6 +39,11 @@ class TripRecords extends Table {
   IntColumn get metaVersion => integer().withDefault(const Constant(1))();
   IntColumn get syncedMetaVersion => integer().withDefault(const Constant(0))();
 
+  /// Id người dùng ghi chuyến (lúc tạo hàng). `null`: hàng có từ trước khi có
+  /// cột này, hoặc ghi khi chưa đăng nhập → người đăng nhập kế tiếp nhận.
+  /// Chỉ gửi / hiện chuyến của người đang đăng nhập.
+  TextColumn get ownerId => text().nullable()();
+
   /// Journal native đã xoá (đã nhập đủ, chuyến đã kết thúc).
   BoolColumn get journalDeleted =>
       boolean().withDefault(const Constant(false))();

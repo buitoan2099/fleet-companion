@@ -8,6 +8,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:vehicle_link/vehicle_link.dart' as link;
 
+import '../../helpers/fake_key_value_store.dart';
+
 class _MockClient extends Mock implements link.VehicleLinkClient;
 
 const _info = VehicleInfo(
@@ -28,25 +30,29 @@ void main() {
   late _MockClient client;
   late StreamController<link.ConnectionEvent> native;
   late VehicleRepositoryImpl repo;
+  late FakeKeyValueStore store;
 
   setUpAll(() {
     registerFallbackValue(link.SourceType.simulator);
     registerFallbackValue(link.DrivingScenario.city);
+    registerFallbackValue(Duration.zero);
   });
 
   setUp(() {
     client = _MockClient();
+    store = FakeKeyValueStore();
     native = StreamController<link.ConnectionEvent>.broadcast();
     when(() => client.connectionChanges).thenAnswer((_) => native.stream);
     when(
       () => client.connect(
         source: any(named: 'source'),
         scenario: any(named: 'scenario'),
+        deviceId: any(named: 'deviceId'),
       ),
     ).thenAnswer((_) async {});
     when(() => client.getVehicleInfo()).thenAnswer((_) async => _linkInfo());
     when(() => client.disconnect()).thenAnswer((_) async {});
-    repo = VehicleRepositoryImpl(client);
+    repo = VehicleRepositoryImpl(client, store);
     clearInteractions(client); // bỏ lần disconnect() lúc khởi tạo
   });
 
@@ -58,7 +64,7 @@ void main() {
   test(
     'khởi tạo: ngắt native còn sót (hot restart), trạng thái disconnected',
     () async {
-      final fresh = VehicleRepositoryImpl(client);
+      final fresh = VehicleRepositoryImpl(client, store);
 
       verify(() => client.disconnect()).called(1);
       expect(fresh.connection, const VehicleConnection.disconnected());
@@ -114,6 +120,7 @@ void main() {
       () => client.connect(
         source: any(named: 'source'),
         scenario: any(named: 'scenario'),
+        deviceId: any(named: 'deviceId'),
       ),
     ).thenAnswer((_) async => throw PlatformException(code: 'NOT_SUPPORTED'));
 
@@ -138,6 +145,7 @@ void main() {
         () => client.connect(
           source: any(named: 'source'),
           scenario: any(named: 'scenario'),
+          deviceId: any(named: 'deviceId'),
         ),
       ).thenAnswer((_) => gate.future);
 
@@ -163,6 +171,7 @@ void main() {
       () => client.connect(
         source: any(named: 'source'),
         scenario: any(named: 'scenario'),
+        deviceId: any(named: 'deviceId'),
       ),
     ).called(1);
   });
@@ -263,6 +272,118 @@ void main() {
       ).thenAnswer((_) async => throw PlatformException(code: 'NOT_SUPPORTED'));
       final r = await repo.setTelemetryPeriod(500);
       expect(r, isA<Err<Unit>>());
+    });
+  });
+
+  group('Bluetooth', () {
+    test('BLE connect: gửi deviceId, thành công → lưu lastBleDevice', () async {
+      expect(repo.lastBleDevice, isNull);
+
+      await repo.connect(source: VehicleSourceType.ble, deviceId: 'AA:BB');
+
+      verify(
+        () => client.connect(
+          source: link.SourceType.ble,
+          deviceId: 'AA:BB',
+        ),
+      ).called(1);
+      // BLE: native đặt model = tên thiết bị.
+      expect(repo.lastBleDevice, (id: 'AA:BB', name: 'Toyota Vios'));
+    });
+
+    test('simulator không ghi lastBleDevice', () async {
+      await repo.connect();
+      expect(repo.lastBleDevice, isNull);
+    });
+
+    test(
+      'mất kết nối rồi native báo "reconnected" → connected như cũ',
+      () async {
+        await repo.connect(source: VehicleSourceType.ble, deviceId: 'AA:BB');
+        final before = repo.connection;
+
+        native.add(
+          const link.ConnectionEvent(connected: false, reason: 'lost'),
+        );
+        await Future<void>.delayed(Duration.zero);
+        expect(
+          repo.connection,
+          const VehicleConnection.disconnected(lost: true),
+        );
+
+        native.add(
+          const link.ConnectionEvent(connected: true, reason: 'reconnected'),
+        );
+        await Future<void>.delayed(Duration.zero);
+        expect(repo.connection, before);
+      },
+    );
+
+    test('người dùng đã ngắt → connected=true đến muộn bị bỏ qua', () async {
+      await repo.connect(source: VehicleSourceType.ble, deviceId: 'AA:BB');
+      await repo.disconnect();
+
+      native.add(
+        const link.ConnectionEvent(connected: true, reason: 'reconnected'),
+      );
+      await Future<void>.delayed(Duration.zero);
+
+      expect(repo.connection, const VehicleConnection.disconnected());
+    });
+
+    test('bluetoothStatus: map enum của plugin', () async {
+      when(() => client.bluetoothState())
+          .thenAnswer((_) async => link.BluetoothState.unauthorized);
+
+      expect(
+        await repo.bluetoothStatus(),
+        const Ok(BluetoothStatus.unauthorized),
+      );
+    });
+
+    test('startBleScan: BLUETOOTH_OFF → BluetoothOffFailure', () async {
+      when(
+        () => client.startBleScan(timeout: any(named: 'timeout')),
+      ).thenAnswer((_) async => throw PlatformException(code: 'BLUETOOTH_OFF'));
+
+      final r = await repo.startBleScan();
+
+      expect(r.failureOrNull, isA<BluetoothOffFailure>());
+    });
+
+    test('connect: lỗi từng lớp BLE → Failure riêng', () async {
+      for (final (code, type) in [
+        ('DEVICE_INCOMPATIBLE', DeviceIncompatibleFailure),
+        ('VEHICLE_NOT_RESPONDING', VehicleNotRespondingFailure),
+      ]) {
+        when(
+          () => client.connect(
+            source: any(named: 'source'),
+            scenario: any(named: 'scenario'),
+            deviceId: any(named: 'deviceId'),
+          ),
+        ).thenAnswer((_) async => throw PlatformException(code: code));
+
+        final r = await repo.connect(
+          source: VehicleSourceType.ble,
+          deviceId: 'AA:BB',
+        );
+
+        expect(r.failureOrNull.runtimeType, type);
+        expect(repo.lastBleDevice, isNull);
+      }
+    });
+
+    test('watchBleDevices: map BleDevice của plugin', () async {
+      when(() => client.bleDevices).thenAnswer(
+        (_) => Stream.value([
+          link.BleDevice(id: 'A', name: 'OBDII', rssi: -60, likelyObd: true),
+        ]),
+      );
+
+      expect(await repo.watchBleDevices().first, const [
+        BleDevice(id: 'A', name: 'OBDII', rssi: -60, likelyObd: true),
+      ]);
     });
   });
 }

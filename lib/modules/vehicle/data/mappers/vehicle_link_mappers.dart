@@ -1,3 +1,4 @@
+import 'package:fleet_companion/modules/vehicle/domain/entities/ble_device.dart';
 import 'package:fleet_companion/modules/vehicle/domain/entities/telemetry.dart';
 import 'package:fleet_companion/modules/vehicle/domain/entities/vehicle_enums.dart';
 import 'package:fleet_companion/modules/vehicle/domain/entities/vehicle_info.dart';
@@ -38,5 +39,19 @@ extension DrivingScenarioMapper on DrivingScenario {
     DrivingScenario.city => link.DrivingScenario.city,
     DrivingScenario.highway => link.DrivingScenario.highway,
     DrivingScenario.incident => link.DrivingScenario.incident,
+  };
+}
+
+extension BleDeviceMapper on link.BleDevice {
+  BleDevice toEntity() =>
+      BleDevice(id: id, name: name, rssi: rssi, likelyObd: likelyObd);
+}
+
+extension BluetoothStateMapper on link.BluetoothState {
+  BluetoothStatus toEntity() => switch (this) {
+    link.BluetoothState.on => BluetoothStatus.on,
+    link.BluetoothState.off => BluetoothStatus.off,
+    link.BluetoothState.unauthorized => BluetoothStatus.unauthorized,
+    link.BluetoothState.unsupported => BluetoothStatus.unsupported,
   };
 }

@@ -131,6 +131,17 @@ class $TripRecordsTable extends TripRecords
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
   );
+  static const VerificationMeta _ownerIdMeta = const VerificationMeta(
+    'ownerId',
+  );
+  @override
+  late final GeneratedColumn<String> ownerId = GeneratedColumn<String>(
+    'owner_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _journalDeletedMeta = const VerificationMeta(
     'journalDeleted',
   );
@@ -159,6 +170,7 @@ class $TripRecordsTable extends TripRecords
     syncedSeq,
     metaVersion,
     syncedMetaVersion,
+    ownerId,
     journalDeleted,
   ];
   @override
@@ -254,6 +266,12 @@ class $TripRecordsTable extends TripRecords
         ),
       );
     }
+    if (data.containsKey('owner_id')) {
+      context.handle(
+        _ownerIdMeta,
+        ownerId.isAcceptableOrUnknown(data['owner_id']!, _ownerIdMeta),
+      );
+    }
     if (data.containsKey('journal_deleted')) {
       context.handle(
         _journalDeletedMeta,
@@ -316,6 +334,10 @@ class $TripRecordsTable extends TripRecords
         DriftSqlType.int,
         data['${effectivePrefix}synced_meta_version'],
       )!,
+      ownerId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}owner_id'],
+      ),
       journalDeleted: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
         data['${effectivePrefix}journal_deleted'],
@@ -358,6 +380,11 @@ class TripRow extends DataClass implements Insertable<TripRow> {
   final int metaVersion;
   final int syncedMetaVersion;
 
+  /// Id người dùng ghi chuyến (lúc tạo hàng). `null`: hàng có từ trước khi có
+  /// cột này, hoặc ghi khi chưa đăng nhập → người đăng nhập kế tiếp nhận.
+  /// Chỉ gửi / hiện chuyến của người đang đăng nhập.
+  final String? ownerId;
+
   /// Journal native đã xoá (đã nhập đủ, chuyến đã kết thúc).
   final bool journalDeleted;
   const TripRow({
@@ -372,6 +399,7 @@ class TripRow extends DataClass implements Insertable<TripRow> {
     required this.syncedSeq,
     required this.metaVersion,
     required this.syncedMetaVersion,
+    this.ownerId,
     required this.journalDeleted,
   });
   @override
@@ -394,6 +422,9 @@ class TripRow extends DataClass implements Insertable<TripRow> {
     map['synced_seq'] = Variable<int>(syncedSeq);
     map['meta_version'] = Variable<int>(metaVersion);
     map['synced_meta_version'] = Variable<int>(syncedMetaVersion);
+    if (!nullToAbsent || ownerId != null) {
+      map['owner_id'] = Variable<String>(ownerId);
+    }
     map['journal_deleted'] = Variable<bool>(journalDeleted);
     return map;
   }
@@ -417,6 +448,9 @@ class TripRow extends DataClass implements Insertable<TripRow> {
       syncedSeq: Value(syncedSeq),
       metaVersion: Value(metaVersion),
       syncedMetaVersion: Value(syncedMetaVersion),
+      ownerId: ownerId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(ownerId),
       journalDeleted: Value(journalDeleted),
     );
   }
@@ -438,6 +472,7 @@ class TripRow extends DataClass implements Insertable<TripRow> {
       syncedSeq: serializer.fromJson<int>(json['syncedSeq']),
       metaVersion: serializer.fromJson<int>(json['metaVersion']),
       syncedMetaVersion: serializer.fromJson<int>(json['syncedMetaVersion']),
+      ownerId: serializer.fromJson<String?>(json['ownerId']),
       journalDeleted: serializer.fromJson<bool>(json['journalDeleted']),
     );
   }
@@ -456,6 +491,7 @@ class TripRow extends DataClass implements Insertable<TripRow> {
       'syncedSeq': serializer.toJson<int>(syncedSeq),
       'metaVersion': serializer.toJson<int>(metaVersion),
       'syncedMetaVersion': serializer.toJson<int>(syncedMetaVersion),
+      'ownerId': serializer.toJson<String?>(ownerId),
       'journalDeleted': serializer.toJson<bool>(journalDeleted),
     };
   }
@@ -472,6 +508,7 @@ class TripRow extends DataClass implements Insertable<TripRow> {
     int? syncedSeq,
     int? metaVersion,
     int? syncedMetaVersion,
+    Value<String?> ownerId = const Value.absent(),
     bool? journalDeleted,
   }) => TripRow(
     id: id ?? this.id,
@@ -487,6 +524,7 @@ class TripRow extends DataClass implements Insertable<TripRow> {
     syncedSeq: syncedSeq ?? this.syncedSeq,
     metaVersion: metaVersion ?? this.metaVersion,
     syncedMetaVersion: syncedMetaVersion ?? this.syncedMetaVersion,
+    ownerId: ownerId.present ? ownerId.value : this.ownerId,
     journalDeleted: journalDeleted ?? this.journalDeleted,
   );
   TripRow copyWithCompanion(TripRecordsCompanion data) {
@@ -510,6 +548,7 @@ class TripRow extends DataClass implements Insertable<TripRow> {
       syncedMetaVersion: data.syncedMetaVersion.present
           ? data.syncedMetaVersion.value
           : this.syncedMetaVersion,
+      ownerId: data.ownerId.present ? data.ownerId.value : this.ownerId,
       journalDeleted: data.journalDeleted.present
           ? data.journalDeleted.value
           : this.journalDeleted,
@@ -530,6 +569,7 @@ class TripRow extends DataClass implements Insertable<TripRow> {
           ..write('syncedSeq: $syncedSeq, ')
           ..write('metaVersion: $metaVersion, ')
           ..write('syncedMetaVersion: $syncedMetaVersion, ')
+          ..write('ownerId: $ownerId, ')
           ..write('journalDeleted: $journalDeleted')
           ..write(')'))
         .toString();
@@ -548,6 +588,7 @@ class TripRow extends DataClass implements Insertable<TripRow> {
     syncedSeq,
     metaVersion,
     syncedMetaVersion,
+    ownerId,
     journalDeleted,
   );
   @override
@@ -565,6 +606,7 @@ class TripRow extends DataClass implements Insertable<TripRow> {
           other.syncedSeq == this.syncedSeq &&
           other.metaVersion == this.metaVersion &&
           other.syncedMetaVersion == this.syncedMetaVersion &&
+          other.ownerId == this.ownerId &&
           other.journalDeleted == this.journalDeleted);
 }
 
@@ -580,6 +622,7 @@ class TripRecordsCompanion extends UpdateCompanion<TripRow> {
   final Value<int> syncedSeq;
   final Value<int> metaVersion;
   final Value<int> syncedMetaVersion;
+  final Value<String?> ownerId;
   final Value<bool> journalDeleted;
   final Value<int> rowid;
   const TripRecordsCompanion({
@@ -594,6 +637,7 @@ class TripRecordsCompanion extends UpdateCompanion<TripRow> {
     this.syncedSeq = const Value.absent(),
     this.metaVersion = const Value.absent(),
     this.syncedMetaVersion = const Value.absent(),
+    this.ownerId = const Value.absent(),
     this.journalDeleted = const Value.absent(),
     this.rowid = const Value.absent(),
   });
@@ -609,6 +653,7 @@ class TripRecordsCompanion extends UpdateCompanion<TripRow> {
     this.syncedSeq = const Value.absent(),
     this.metaVersion = const Value.absent(),
     this.syncedMetaVersion = const Value.absent(),
+    this.ownerId = const Value.absent(),
     this.journalDeleted = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
@@ -626,6 +671,7 @@ class TripRecordsCompanion extends UpdateCompanion<TripRow> {
     Expression<int>? syncedSeq,
     Expression<int>? metaVersion,
     Expression<int>? syncedMetaVersion,
+    Expression<String>? ownerId,
     Expression<bool>? journalDeleted,
     Expression<int>? rowid,
   }) {
@@ -641,6 +687,7 @@ class TripRecordsCompanion extends UpdateCompanion<TripRow> {
       if (syncedSeq != null) 'synced_seq': syncedSeq,
       if (metaVersion != null) 'meta_version': metaVersion,
       if (syncedMetaVersion != null) 'synced_meta_version': syncedMetaVersion,
+      if (ownerId != null) 'owner_id': ownerId,
       if (journalDeleted != null) 'journal_deleted': journalDeleted,
       if (rowid != null) 'rowid': rowid,
     });
@@ -658,6 +705,7 @@ class TripRecordsCompanion extends UpdateCompanion<TripRow> {
     Value<int>? syncedSeq,
     Value<int>? metaVersion,
     Value<int>? syncedMetaVersion,
+    Value<String?>? ownerId,
     Value<bool>? journalDeleted,
     Value<int>? rowid,
   }) {
@@ -673,6 +721,7 @@ class TripRecordsCompanion extends UpdateCompanion<TripRow> {
       syncedSeq: syncedSeq ?? this.syncedSeq,
       metaVersion: metaVersion ?? this.metaVersion,
       syncedMetaVersion: syncedMetaVersion ?? this.syncedMetaVersion,
+      ownerId: ownerId ?? this.ownerId,
       journalDeleted: journalDeleted ?? this.journalDeleted,
       rowid: rowid ?? this.rowid,
     );
@@ -714,6 +763,9 @@ class TripRecordsCompanion extends UpdateCompanion<TripRow> {
     if (syncedMetaVersion.present) {
       map['synced_meta_version'] = Variable<int>(syncedMetaVersion.value);
     }
+    if (ownerId.present) {
+      map['owner_id'] = Variable<String>(ownerId.value);
+    }
     if (journalDeleted.present) {
       map['journal_deleted'] = Variable<bool>(journalDeleted.value);
     }
@@ -737,6 +789,7 @@ class TripRecordsCompanion extends UpdateCompanion<TripRow> {
           ..write('syncedSeq: $syncedSeq, ')
           ..write('metaVersion: $metaVersion, ')
           ..write('syncedMetaVersion: $syncedMetaVersion, ')
+          ..write('ownerId: $ownerId, ')
           ..write('journalDeleted: $journalDeleted, ')
           ..write('rowid: $rowid')
           ..write(')'))
@@ -1742,6 +1795,17 @@ class $IncidentsTable extends Incidents
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
   );
+  static const VerificationMeta _ownerIdMeta = const VerificationMeta(
+    'ownerId',
+  );
+  @override
+  late final GeneratedColumn<String> ownerId = GeneratedColumn<String>(
+    'owner_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -1754,6 +1818,7 @@ class $IncidentsTable extends Incidents
     submittedAtMs,
     metaVersion,
     syncedMetaVersion,
+    ownerId,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1842,6 +1907,12 @@ class $IncidentsTable extends Incidents
         ),
       );
     }
+    if (data.containsKey('owner_id')) {
+      context.handle(
+        _ownerIdMeta,
+        ownerId.isAcceptableOrUnknown(data['owner_id']!, _ownerIdMeta),
+      );
+    }
     return context;
   }
 
@@ -1891,6 +1962,10 @@ class $IncidentsTable extends Incidents
         DriftSqlType.int,
         data['${effectivePrefix}synced_meta_version'],
       )!,
+      ownerId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}owner_id'],
+      ),
     );
   }
 
@@ -1915,6 +1990,10 @@ class IncidentRow extends DataClass implements Insertable<IncidentRow> {
   final int? submittedAtMs;
   final int metaVersion;
   final int syncedMetaVersion;
+
+  /// Id người tạo sự cố; bằng chứng thuộc chủ của sự cố (không có cột riêng).
+  /// `null`: hàng có từ trước khi có cột này → người đăng nhập kế tiếp nhận.
+  final String? ownerId;
   const IncidentRow({
     required this.id,
     this.tripId,
@@ -1926,6 +2005,7 @@ class IncidentRow extends DataClass implements Insertable<IncidentRow> {
     this.submittedAtMs,
     required this.metaVersion,
     required this.syncedMetaVersion,
+    this.ownerId,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1948,6 +2028,9 @@ class IncidentRow extends DataClass implements Insertable<IncidentRow> {
     }
     map['meta_version'] = Variable<int>(metaVersion);
     map['synced_meta_version'] = Variable<int>(syncedMetaVersion);
+    if (!nullToAbsent || ownerId != null) {
+      map['owner_id'] = Variable<String>(ownerId);
+    }
     return map;
   }
 
@@ -1967,6 +2050,9 @@ class IncidentRow extends DataClass implements Insertable<IncidentRow> {
           : Value(submittedAtMs),
       metaVersion: Value(metaVersion),
       syncedMetaVersion: Value(syncedMetaVersion),
+      ownerId: ownerId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(ownerId),
     );
   }
 
@@ -1986,6 +2072,7 @@ class IncidentRow extends DataClass implements Insertable<IncidentRow> {
       submittedAtMs: serializer.fromJson<int?>(json['submittedAtMs']),
       metaVersion: serializer.fromJson<int>(json['metaVersion']),
       syncedMetaVersion: serializer.fromJson<int>(json['syncedMetaVersion']),
+      ownerId: serializer.fromJson<String?>(json['ownerId']),
     );
   }
   @override
@@ -2002,6 +2089,7 @@ class IncidentRow extends DataClass implements Insertable<IncidentRow> {
       'submittedAtMs': serializer.toJson<int?>(submittedAtMs),
       'metaVersion': serializer.toJson<int>(metaVersion),
       'syncedMetaVersion': serializer.toJson<int>(syncedMetaVersion),
+      'ownerId': serializer.toJson<String?>(ownerId),
     };
   }
 
@@ -2016,6 +2104,7 @@ class IncidentRow extends DataClass implements Insertable<IncidentRow> {
     Value<int?> submittedAtMs = const Value.absent(),
     int? metaVersion,
     int? syncedMetaVersion,
+    Value<String?> ownerId = const Value.absent(),
   }) => IncidentRow(
     id: id ?? this.id,
     tripId: tripId.present ? tripId.value : this.tripId,
@@ -2029,6 +2118,7 @@ class IncidentRow extends DataClass implements Insertable<IncidentRow> {
         : this.submittedAtMs,
     metaVersion: metaVersion ?? this.metaVersion,
     syncedMetaVersion: syncedMetaVersion ?? this.syncedMetaVersion,
+    ownerId: ownerId.present ? ownerId.value : this.ownerId,
   );
   IncidentRow copyWithCompanion(IncidentsCompanion data) {
     return IncidentRow(
@@ -2050,6 +2140,7 @@ class IncidentRow extends DataClass implements Insertable<IncidentRow> {
       syncedMetaVersion: data.syncedMetaVersion.present
           ? data.syncedMetaVersion.value
           : this.syncedMetaVersion,
+      ownerId: data.ownerId.present ? data.ownerId.value : this.ownerId,
     );
   }
 
@@ -2065,7 +2156,8 @@ class IncidentRow extends DataClass implements Insertable<IncidentRow> {
           ..write('occurredAtMs: $occurredAtMs, ')
           ..write('submittedAtMs: $submittedAtMs, ')
           ..write('metaVersion: $metaVersion, ')
-          ..write('syncedMetaVersion: $syncedMetaVersion')
+          ..write('syncedMetaVersion: $syncedMetaVersion, ')
+          ..write('ownerId: $ownerId')
           ..write(')'))
         .toString();
   }
@@ -2082,6 +2174,7 @@ class IncidentRow extends DataClass implements Insertable<IncidentRow> {
     submittedAtMs,
     metaVersion,
     syncedMetaVersion,
+    ownerId,
   );
   @override
   bool operator ==(Object other) =>
@@ -2096,7 +2189,8 @@ class IncidentRow extends DataClass implements Insertable<IncidentRow> {
           other.occurredAtMs == this.occurredAtMs &&
           other.submittedAtMs == this.submittedAtMs &&
           other.metaVersion == this.metaVersion &&
-          other.syncedMetaVersion == this.syncedMetaVersion);
+          other.syncedMetaVersion == this.syncedMetaVersion &&
+          other.ownerId == this.ownerId);
 }
 
 class IncidentsCompanion extends UpdateCompanion<IncidentRow> {
@@ -2110,6 +2204,7 @@ class IncidentsCompanion extends UpdateCompanion<IncidentRow> {
   final Value<int?> submittedAtMs;
   final Value<int> metaVersion;
   final Value<int> syncedMetaVersion;
+  final Value<String?> ownerId;
   final Value<int> rowid;
   const IncidentsCompanion({
     this.id = const Value.absent(),
@@ -2122,6 +2217,7 @@ class IncidentsCompanion extends UpdateCompanion<IncidentRow> {
     this.submittedAtMs = const Value.absent(),
     this.metaVersion = const Value.absent(),
     this.syncedMetaVersion = const Value.absent(),
+    this.ownerId = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   IncidentsCompanion.insert({
@@ -2135,6 +2231,7 @@ class IncidentsCompanion extends UpdateCompanion<IncidentRow> {
     this.submittedAtMs = const Value.absent(),
     this.metaVersion = const Value.absent(),
     this.syncedMetaVersion = const Value.absent(),
+    this.ownerId = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        type = Value(type),
@@ -2150,6 +2247,7 @@ class IncidentsCompanion extends UpdateCompanion<IncidentRow> {
     Expression<int>? submittedAtMs,
     Expression<int>? metaVersion,
     Expression<int>? syncedMetaVersion,
+    Expression<String>? ownerId,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -2163,6 +2261,7 @@ class IncidentsCompanion extends UpdateCompanion<IncidentRow> {
       if (submittedAtMs != null) 'submitted_at_ms': submittedAtMs,
       if (metaVersion != null) 'meta_version': metaVersion,
       if (syncedMetaVersion != null) 'synced_meta_version': syncedMetaVersion,
+      if (ownerId != null) 'owner_id': ownerId,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -2178,6 +2277,7 @@ class IncidentsCompanion extends UpdateCompanion<IncidentRow> {
     Value<int?>? submittedAtMs,
     Value<int>? metaVersion,
     Value<int>? syncedMetaVersion,
+    Value<String?>? ownerId,
     Value<int>? rowid,
   }) {
     return IncidentsCompanion(
@@ -2191,6 +2291,7 @@ class IncidentsCompanion extends UpdateCompanion<IncidentRow> {
       submittedAtMs: submittedAtMs ?? this.submittedAtMs,
       metaVersion: metaVersion ?? this.metaVersion,
       syncedMetaVersion: syncedMetaVersion ?? this.syncedMetaVersion,
+      ownerId: ownerId ?? this.ownerId,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -2228,6 +2329,9 @@ class IncidentsCompanion extends UpdateCompanion<IncidentRow> {
     if (syncedMetaVersion.present) {
       map['synced_meta_version'] = Variable<int>(syncedMetaVersion.value);
     }
+    if (ownerId.present) {
+      map['owner_id'] = Variable<String>(ownerId.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -2247,6 +2351,7 @@ class IncidentsCompanion extends UpdateCompanion<IncidentRow> {
           ..write('submittedAtMs: $submittedAtMs, ')
           ..write('metaVersion: $metaVersion, ')
           ..write('syncedMetaVersion: $syncedMetaVersion, ')
+          ..write('ownerId: $ownerId, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -3733,6 +3838,7 @@ typedef $$TripRecordsTableCreateCompanionBuilder =
       Value<int> syncedSeq,
       Value<int> metaVersion,
       Value<int> syncedMetaVersion,
+      Value<String?> ownerId,
       Value<bool> journalDeleted,
       Value<int> rowid,
     });
@@ -3749,6 +3855,7 @@ typedef $$TripRecordsTableUpdateCompanionBuilder =
       Value<int> syncedSeq,
       Value<int> metaVersion,
       Value<int> syncedMetaVersion,
+      Value<String?> ownerId,
       Value<bool> journalDeleted,
       Value<int> rowid,
     });
@@ -3814,6 +3921,11 @@ class $$TripRecordsTableFilterComposer
 
   ColumnFilters<int> get syncedMetaVersion => $composableBuilder(
     column: $table.syncedMetaVersion,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get ownerId => $composableBuilder(
+    column: $table.ownerId,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -3887,6 +3999,11 @@ class $$TripRecordsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get ownerId => $composableBuilder(
+    column: $table.ownerId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<bool> get journalDeleted => $composableBuilder(
     column: $table.journalDeleted,
     builder: (column) => ColumnOrderings(column),
@@ -3943,6 +4060,9 @@ class $$TripRecordsTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<String> get ownerId =>
+      $composableBuilder(column: $table.ownerId, builder: (column) => column);
+
   GeneratedColumn<bool> get journalDeleted => $composableBuilder(
     column: $table.journalDeleted,
     builder: (column) => column,
@@ -3988,6 +4108,7 @@ class $$TripRecordsTableTableManager
                 Value<int> syncedSeq = const Value.absent(),
                 Value<int> metaVersion = const Value.absent(),
                 Value<int> syncedMetaVersion = const Value.absent(),
+                Value<String?> ownerId = const Value.absent(),
                 Value<bool> journalDeleted = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => TripRecordsCompanion(
@@ -4002,6 +4123,7 @@ class $$TripRecordsTableTableManager
                 syncedSeq: syncedSeq,
                 metaVersion: metaVersion,
                 syncedMetaVersion: syncedMetaVersion,
+                ownerId: ownerId,
                 journalDeleted: journalDeleted,
                 rowid: rowid,
               ),
@@ -4018,6 +4140,7 @@ class $$TripRecordsTableTableManager
                 Value<int> syncedSeq = const Value.absent(),
                 Value<int> metaVersion = const Value.absent(),
                 Value<int> syncedMetaVersion = const Value.absent(),
+                Value<String?> ownerId = const Value.absent(),
                 Value<bool> journalDeleted = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => TripRecordsCompanion.insert(
@@ -4032,6 +4155,7 @@ class $$TripRecordsTableTableManager
                 syncedSeq: syncedSeq,
                 metaVersion: metaVersion,
                 syncedMetaVersion: syncedMetaVersion,
+                ownerId: ownerId,
                 journalDeleted: journalDeleted,
                 rowid: rowid,
               ),
@@ -4551,6 +4675,7 @@ typedef $$IncidentsTableCreateCompanionBuilder = IncidentsCompanion Function({
   Value<int?> submittedAtMs,
   Value<int> metaVersion,
   Value<int> syncedMetaVersion,
+  Value<String?> ownerId,
   Value<int> rowid,
 });
 typedef $$IncidentsTableUpdateCompanionBuilder = IncidentsCompanion Function({
@@ -4564,6 +4689,7 @@ typedef $$IncidentsTableUpdateCompanionBuilder = IncidentsCompanion Function({
   Value<int?> submittedAtMs,
   Value<int> metaVersion,
   Value<int> syncedMetaVersion,
+  Value<String?> ownerId,
   Value<int> rowid,
 });
 
@@ -4623,6 +4749,11 @@ class $$IncidentsTableFilterComposer
 
   ColumnFilters<int> get syncedMetaVersion => $composableBuilder(
     column: $table.syncedMetaVersion,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get ownerId => $composableBuilder(
+    column: $table.ownerId,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -4685,6 +4816,11 @@ class $$IncidentsTableOrderingComposer
     column: $table.syncedMetaVersion,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get ownerId => $composableBuilder(
+    column: $table.ownerId,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$IncidentsTableAnnotationComposer
@@ -4733,6 +4869,9 @@ class $$IncidentsTableAnnotationComposer
     column: $table.syncedMetaVersion,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get ownerId =>
+      $composableBuilder(column: $table.ownerId, builder: (column) => column);
 }
 
 class $$IncidentsTableTableManager
@@ -4776,6 +4915,7 @@ class $$IncidentsTableTableManager
                 Value<int?> submittedAtMs = const Value.absent(),
                 Value<int> metaVersion = const Value.absent(),
                 Value<int> syncedMetaVersion = const Value.absent(),
+                Value<String?> ownerId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => IncidentsCompanion(
                 id: id,
@@ -4788,6 +4928,7 @@ class $$IncidentsTableTableManager
                 submittedAtMs: submittedAtMs,
                 metaVersion: metaVersion,
                 syncedMetaVersion: syncedMetaVersion,
+                ownerId: ownerId,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -4802,6 +4943,7 @@ class $$IncidentsTableTableManager
                 Value<int?> submittedAtMs = const Value.absent(),
                 Value<int> metaVersion = const Value.absent(),
                 Value<int> syncedMetaVersion = const Value.absent(),
+                Value<String?> ownerId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => IncidentsCompanion.insert(
                 id: id,
@@ -4814,6 +4956,7 @@ class $$IncidentsTableTableManager
                 submittedAtMs: submittedAtMs,
                 metaVersion: metaVersion,
                 syncedMetaVersion: syncedMetaVersion,
+                ownerId: ownerId,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

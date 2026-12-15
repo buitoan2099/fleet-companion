@@ -177,6 +177,17 @@ class AppLocalizationsVi extends AppLocalizations {
   String get errorTripActive => 'Đang có chuyến đi được ghi';
 
   @override
+  String get errorBluetoothOff =>
+      'Bluetooth đang tắt. Bật Bluetooth để kết nối.';
+
+  @override
+  String get errorDeviceIncompatible => 'Thiết bị này không phải bộ đọc OBD-II';
+
+  @override
+  String get errorVehicleNotResponding =>
+      'Xe không phản hồi. Bật khoá điện rồi thử lại.';
+
+  @override
   String get signIn => 'Đăng nhập';
 
   @override
@@ -348,14 +359,54 @@ class AppLocalizationsVi extends AppLocalizations {
   String get vehicleScenarioIncidentHint => 'Phanh gấp + mã lỗi P0301';
 
   @override
-  String get vehicleBleNotSupported =>
-      'Bản này chưa hỗ trợ Bluetooth OBD – hãy dùng Simulator.';
-
-  @override
   String get vehicleNearbyDevices => 'Thiết bị BLE gần đây';
 
   @override
-  String get vehicleNotPaired => 'Chưa ghép nối';
+  String get vehicleBleDescription => 'Bộ đọc OBD-II (ELM327) qua Bluetooth LE';
+
+  @override
+  String get vehicleBluetoothOffHint =>
+      'Bật Bluetooth để tìm bộ đọc OBD gần đây.';
+
+  @override
+  String get vehicleOpenSettings => 'Mở Cài đặt';
+
+  @override
+  String get vehicleBluetoothUnauthorized => 'Cần quyền Bluetooth';
+
+  @override
+  String get vehicleBluetoothUnauthorizedHint =>
+      'Cho phép Bluetooth để tìm và kết nối bộ đọc OBD.';
+
+  @override
+  String get vehicleAllowBluetooth => 'Cho phép';
+
+  @override
+  String get vehicleBluetoothUnsupported => 'Máy này không hỗ trợ Bluetooth LE';
+
+  @override
+  String get vehicleNoDevicesHint =>
+      'Cắm bộ đọc OBD vào xe, bật khoá điện rồi quét lại.';
+
+  @override
+  String get vehicleScanning => 'Đang tìm thiết bị…';
+
+  @override
+  String get vehicleDevicesUsed => 'Đã dùng';
+
+  @override
+  String get vehicleDevicesObd => 'Bộ đọc OBD';
+
+  @override
+  String vehicleDevicesOther(int count) {
+    return 'Thiết bị khác ($count)';
+  }
+
+  @override
+  String get vehicleNotInRange => 'Không ở gần';
+
+  @override
+  String get vehicleUnnamedDevice => 'Thiết bị không tên';
 
   @override
   String vehicleSignal(int rssi) {
@@ -1014,10 +1065,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get incidentTypeOther => 'Sự cố';
 
   @override
-  String get evidenceHashing => 'Đang kiểm';
+  String get evidenceHashing => 'Đang chuẩn bị';
 
   @override
-  String get evidenceHashingDetail => 'đang tính SHA-256';
+  String get evidenceHashingDetail => 'đang chuẩn bị tải lên';
 
   @override
   String get evidenceQueued => 'Chờ tải';
@@ -1035,11 +1086,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get evidenceDraftDetail => 'lưu trên máy';
 
   @override
-  String get evidenceMismatch => 'Sai hash';
+  String get evidenceMismatch => 'Cần tải lại';
 
   @override
-  String get evidenceMismatchDetail =>
-      'File trên server khác file gốc – tải lại';
+  String get evidenceMismatchDetail => 'File tải lên bị lỗi – hãy tải lại';
 
   @override
   String get evidenceMissing => 'File đã mất';
@@ -1049,25 +1099,6 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get evidenceUploaded => 'Đã tải';
-
-  @override
-  String get evidenceChunk => 'Kích thước chunk';
-
-  @override
-  String get evidenceShaTitle => 'SHA-256';
-
-  @override
-  String get evidenceShaPending => 'Chưa tính xong';
-
-  @override
-  String get evidenceShaNote =>
-      'Server tự tính lại khi nhận đủ và so khớp → Đã xác minh';
-
-  @override
-  String get evidenceVerifiedNote => 'Server xác nhận SHA-256 trùng khớp';
-
-  @override
-  String get evidenceCopied => 'Đã sao chép';
 
   @override
   String get evidenceRestart => 'Tải lại từ đầu';
@@ -1144,5 +1175,52 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String incidentListErrors(int count) {
     return '$count lỗi';
+  }
+
+  @override
+  String authSignOutPending(int count) {
+    return 'Còn $count mục chưa gửi. Dữ liệu được giữ trên máy và sẽ gửi khi bạn đăng nhập lại tài khoản này.';
+  }
+
+  @override
+  String get pendingAccountsTitle => 'Còn dữ liệu chưa gửi của tài khoản khác';
+
+  @override
+  String get pendingAccountsBody =>
+      'Máy còn dữ liệu chưa gửi. Vui lòng đăng nhập tài khoản đó để tải tiếp, hoặc nhấn Huỷ để huỷ tải lên.';
+
+  @override
+  String get pendingAccountsUnknown => 'Tài khoản khác';
+
+  @override
+  String pendingAccountsCounts(int trips, int incidents) {
+    return '$trips chuyến · $incidents sự cố';
+  }
+
+  @override
+  String get pendingAccountsSignIn => 'Đăng nhập';
+
+  @override
+  String get pendingAccountsDiscard => 'Huỷ tải lên';
+
+  @override
+  String get pendingAccountsDiscardTitle => 'Xoá dữ liệu chưa gửi?';
+
+  @override
+  String get pendingAccountsDiscardBody =>
+      'Dữ liệu này sẽ bị xoá khỏi máy và không khôi phục được. Phần đã lên server không bị ảnh hưởng.';
+
+  @override
+  String get pendingAccountsDiscardConfirm => 'Xoá';
+
+  @override
+  String get pendingAccountsDiscarded => 'Đã xoá dữ liệu chưa gửi';
+
+  @override
+  String get uploadSheetIncidentRemoved => 'Đã xoá file – không tải lên';
+
+  @override
+  String uploadSheetIncidentDoneDeleted(int count) {
+    return 'Đã tải xong · đã xoá $count file khi đang tải';
   }
 }

@@ -17,4 +17,15 @@ abstract interface class EvidenceSyncRepository {
 
   /// Một việc: hash lại, tạo phiên, 1 chunk, hoặc complete. `Ok(true)` = còn việc.
   Future<Result<bool>> uploadStep(String evidenceId);
+
+  /// Gán [userId] làm chủ cho sự cố chưa có chủ (có từ trước khi lưu chủ).
+  /// Trả số sự cố đã gán.
+  Future<Result<int>> claimUnowned(String userId);
+
+  /// Số sự cố đã gửi mà server chưa có đủ (thông tin hoặc file), theo chủ.
+  Future<Result<Map<String, int>>> pendingCountByOwner();
+
+  /// Xoá hẳn trên máy các sự cố chưa gửi xong của [ownerId] (hàng + file).
+  /// Nháp giữ lại. Trả số sự cố đã xoá.
+  Future<Result<int>> discardPending(String ownerId);
 }

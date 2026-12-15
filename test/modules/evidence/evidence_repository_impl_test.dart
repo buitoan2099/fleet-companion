@@ -16,6 +16,7 @@ import 'package:fleet_companion/shared/database/app_database.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../helpers/fake_current_user.dart';
 import '../../helpers/mp4_boxes.dart' as mp4;
 
 class _MockThumbnailer extends Mock implements VideoThumbnailer;
@@ -34,6 +35,7 @@ void main() {
   late AppDatabase db;
   late EvidenceSignals signals;
   late EvidenceRepositoryImpl repo;
+  late FakeCurrentUser user;
   late _MockThumbnailer thumbnailer;
   late _MockClient client;
   var ids = 0;
@@ -56,10 +58,12 @@ void main() {
       return true;
     });
     client = _MockClient();
+    user = FakeCurrentUser();
     repo = EvidenceRepositoryImpl.withOptions(
       db,
       signals,
       client,
+      user,
       thumbnailer: thumbnailer,
       root: () async => root,
       now: () => DateTime.utc(2026, 12, 10, 9).add(Duration(seconds: ids)),
@@ -192,7 +196,12 @@ void main() {
   });
 
   /// Sự cố [id] ghi thẳng vào DB; [submitted] = đã bấm "Gửi sự cố".
-  Future<void> incident(String id, {bool submitted = true, int at = 0}) => db
+  Future<void> incident(
+    String id, {
+    bool submitted = true,
+    int at = 0,
+    String? owner = 'u1',
+  }) => db
       .into(db.incidents)
       .insert(
         IncidentsCompanion.insert(
@@ -200,6 +209,7 @@ void main() {
           type: 'other',
           occurredAtMs: at,
           submittedAtMs: Value(submitted ? 1 : null),
+          ownerId: Value(owner),
         ),
       );
 
@@ -267,6 +277,39 @@ void main() {
     final s = await repo.watchSummary().first;
     expect(s.activeCount, 0);
     expect(s.isVisible, isFalse);
+  });
+
+  group('chủ dữ liệu', () {
+    test('createIncident gắn chủ là người đang đăng nhập', () async {
+      final id = (await repo.createIncident(type: IncidentType.other))
+          .valueOrNull!;
+      final row = await (db.select(
+        db.incidents,
+      )..where((i) => i.id.equals(id))).getSingle();
+      expect(row.ownerId, 'u1');
+    });
+
+    test('watchIncidents / watchSummary chỉ tính sự cố của mình', () async {
+      await incident('mine');
+      await incident('other', owner: 'u2');
+      for (final id in ['mine', 'other']) {
+        await repo.addFile(
+          incidentId: id,
+          sourcePath: await pick('$id.jpg', [1, 2]),
+          kind: EvidenceKind.photo,
+        );
+      }
+      await repo.idle();
+
+      final list = await repo.watchIncidents().first;
+      expect([for (final o in list) o.incident.id], ['mine']);
+      final s = await repo.watchSummary().first;
+      expect(s.activeCount, 1);
+      expect(s.latestIncidentId, 'mine');
+
+      user.id = null;
+      expect(await repo.watchIncidents().first, isEmpty);
+    });
   });
 
   group('nháp → gửi', () {

@@ -82,7 +82,7 @@ class _Circle extends StatelessWidget {
 class _DoneButton extends StatelessWidget {
   const _DoneButton({required this.incidents, super.key});
 
-  final List<IncidentUpload> incidents;
+  final List<UploadRow> incidents;
 
   @override
   Widget build(BuildContext context) {
@@ -128,7 +128,7 @@ class _Button extends StatelessWidget {
   final double progress;
 
   /// Cả đợt (gồm sự cố đã xong) – một sự cố thì mở thẳng, nhiều thì sheet.
-  final List<IncidentUpload> incidents;
+  final List<UploadRow> incidents;
 
   @override
   Widget build(BuildContext context) {
@@ -267,7 +267,7 @@ class _RisingArrowState extends State<_RisingArrow>
 /// "xong" có nút "Ẩn"). Mở sự cố không đổi trạng thái nút.
 Future<void> _openIncident(
   BuildContext context,
-  List<IncidentUpload> incidents, {
+  List<UploadRow> incidents, {
   required bool done,
 }) async {
   final id = incidents.length == 1 && !done

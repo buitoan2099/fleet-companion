@@ -12,6 +12,7 @@ import 'package:fleet_companion/modules/evidence/domain/entities/evidence.dart';
 import 'package:fleet_companion/modules/evidence/domain/repositories/evidence_sync_repository.dart';
 import 'package:fleet_companion/shared/database/app_database.dart';
 import 'package:fleet_companion/shared/error/failure_mapper.dart';
+import 'package:fleet_companion/shared/session/contracts/current_user.dart';
 import 'package:flutter/foundation.dart';
 import 'package:injectable/injectable.dart';
 
@@ -23,25 +24,31 @@ import 'package:injectable/injectable.dart';
 /// gửi bước sau; lệch thì server trả 409 → `HEAD` lấy lại. 409 / 404 / 422 là
 /// tình huống bình thường của giao thức nên xử lý ở đây, không trả `Err` (với
 /// `SyncRepository`, 4xx = "gửi lại vô ích" → `failed`).
+///
+/// Chỉ gửi sự cố (và file của sự cố) do người đang đăng nhập tạo – xem
+/// `ownerId` ở bảng `incidents`.
 @LazySingleton(as: EvidenceSyncRepository)
 class EvidenceSyncRepositoryImpl implements EvidenceSyncRepository {
   EvidenceSyncRepositoryImpl(
     AppDatabase db,
     UploadsClient client,
     EvidenceSignals signals,
-  ) : this.withOptions(db, client, signals);
+    CurrentUser user,
+  ) : this.withOptions(db, client, signals, user);
 
   @visibleForTesting
   EvidenceSyncRepositoryImpl.withOptions(
     this._db,
     this._client,
-    this._signals, {
+    this._signals,
+    this._user, {
     Future<Directory> Function()? root,
   }) : _rootOf = root ?? evidenceRoot;
 
   final AppDatabase _db;
   final UploadsClient _client;
   final EvidenceSignals _signals;
+  final CurrentUser _user;
   final Future<Directory> Function() _rootOf;
 
   /// Lấy một lần, dùng lại: đường dẫn trong DB là tương đối với thư mục này.
@@ -67,12 +74,15 @@ class EvidenceSyncRepositoryImpl implements EvidenceSyncRepository {
   /// ghi chú). Dùng phiên bản thay cờ `synced` để không mất lần sửa giữa lúc gửi.
   @override
   Future<Result<List<String>>> pendingIncidents() => guardDatabase(() async {
+    final owner = _user.id;
+    if (owner == null) return const <String>[];
     // Nháp (chưa bấm "Gửi sự cố") chỉ nằm trên máy.
     final rows =
         await (_db.select(_db.incidents)..where(
               (i) =>
                   i.metaVersion.isBiggerThan(i.syncedMetaVersion) &
-                  i.submittedAtMs.isNotNull(),
+                  i.submittedAtMs.isNotNull() &
+                  i.ownerId.equals(owner),
             ))
             .get();
     return [for (final r in rows) r.id];
@@ -88,8 +98,10 @@ class EvidenceSyncRepositoryImpl implements EvidenceSyncRepository {
     );
     if (read case Err(:final failure)) return Err(failure);
     final row = read.valueOrNull;
-    // Đã xoá, hoặc lượt khác đã gửi xong bản này.
-    if (row == null || row.metaVersion <= row.syncedMetaVersion) {
+    // Đã xoá, lượt khác đã gửi xong bản này, hoặc đổi tài khoản giữa vòng.
+    if (row == null ||
+        row.metaVersion <= row.syncedMetaVersion ||
+        !_isMine(row.ownerId)) {
       return const Ok(false);
     }
     final sent = await guardApi(
@@ -121,12 +133,18 @@ class EvidenceSyncRepositoryImpl implements EvidenceSyncRepository {
   /// app chết → set rỗng → file còn `sha256 = null` được [uploadStep] hash lại.
   @override
   Future<Result<List<String>>> pendingEvidence() => guardDatabase(() async {
+    final owner = _user.id;
+    if (owner == null) return const <String>[];
     final e = _db.evidenceItems;
     final i = _db.incidents;
     // Chỉ file của sự cố đã gửi: nháp không tải.
     final rows =
         await (_db.select(e).join([innerJoin(i, i.id.equalsExp(e.incidentId))])
-              ..where(e.state.isNotIn(_done) & i.submittedAtMs.isNotNull())
+              ..where(
+                e.state.isNotIn(_done) &
+                    i.submittedAtMs.isNotNull() &
+                    i.ownerId.equals(owner),
+              )
               ..orderBy([OrderingTerm(expression: e.createdAtMs)]))
             .get();
     return [
@@ -139,13 +157,24 @@ class EvidenceSyncRepositoryImpl implements EvidenceSyncRepository {
   /// nhường lượt được giữa các bước. `Ok(true)` = còn việc, `Ok(false)` = xong.
   @override
   Future<Result<bool>> uploadStep(String evidenceId) async {
-    final read = await guardDatabase(() => _row(evidenceId));
+    final read = await guardDatabase(() async {
+      final row = await _row(evidenceId);
+      if (row == null) return null;
+      final incident = await (_db.select(
+        _db.incidents,
+      )..where((i) => i.id.equals(row.incidentId))).getSingleOrNull();
+      return (row: row, owner: incident?.ownerId);
+    });
     if (read case Err(:final failure)) return Err(failure);
-    final row = read.valueOrNull;
-    if (row == null ||
+    final found = read.valueOrNull;
+    final row = found?.row;
+    if (found == null ||
+        row == null ||
         _done.contains(row.state) ||
-        _signals.hashing.contains(row.id)) {
-      // Bị xoá, đã xong, hoặc đang hash ở nền (hash xong sẽ notify lại).
+        _signals.hashing.contains(row.id) ||
+        !_isMine(found.owner)) {
+      // Bị xoá, đã xong, đang hash ở nền (hash xong sẽ notify lại), hoặc đổi
+      // tài khoản giữa vòng gửi.
       return const Ok(false);
     }
 
@@ -243,6 +272,88 @@ class EvidenceSyncRepositoryImpl implements EvidenceSyncRepository {
       Err(:final failure) => Err(failure),
     };
   }
+
+  bool _isMine(String? ownerId) => ownerId != null && ownerId == _user.id;
+
+  // ---------------------------------------------------------------------------
+  // Chủ dữ liệu
+  // ---------------------------------------------------------------------------
+
+  /// Sự cố đã gửi mà server chưa có đủ: thông tin chưa lên, hoặc còn file
+  /// chưa ở trạng thái cuối. Nháp không tính (chưa định gửi).
+  static const _pendingSql =
+      'i.submitted_at_ms IS NOT NULL AND (i.meta_version > '
+      'i.synced_meta_version OR EXISTS (SELECT 1 FROM evidence e WHERE '
+      'e.incident_id = i.id AND e.state NOT IN (?, ?, ?)))';
+
+  List<Variable<Object>> get _doneVars => [
+    for (final s in _done) Variable.withString(s),
+  ];
+
+  @override
+  Future<Result<int>> claimUnowned(String userId) => guardDatabase(() async {
+    final claimed =
+        await (_db.update(_db.incidents)..where((i) => i.ownerId.isNull()))
+            .write(IncidentsCompanion(ownerId: Value(userId)));
+    if (claimed > 0) _signals.notify();
+    return claimed;
+  });
+
+  @override
+  Future<Result<Map<String, int>>> pendingCountByOwner() => guardDatabase(
+    () async {
+      final rows = await _db
+          .customSelect(
+            'SELECT i.owner_id AS owner, COUNT(*) AS n FROM incidents i '
+            'WHERE i.owner_id IS NOT NULL AND $_pendingSql '
+            'GROUP BY i.owner_id',
+            variables: _doneVars,
+            readsFrom: {_db.incidents, _db.evidenceItems},
+          )
+          .get();
+      return {for (final r in rows) r.read<String>('owner'): r.read<int>('n')};
+    },
+  );
+
+  /// Xoá cả sự cố (kể cả file đã lên server – phần đó server giữ), hàng
+  /// trước, file sau: chết giữa chừng chỉ còn file mồ côi, `cleanUpFiles`
+  /// dọn lúc mở app. Nháp giữ lại.
+  @override
+  Future<Result<int>> discardPending(String ownerId) => guardDatabase(() async {
+    final ids = [
+      for (final r
+          in await _db
+              .customSelect(
+                'SELECT i.id AS id FROM incidents i '
+                'WHERE i.owner_id = ? AND $_pendingSql',
+                variables: [Variable.withString(ownerId), ..._doneVars],
+                readsFrom: {_db.incidents, _db.evidenceItems},
+              )
+              .get())
+        r.read<String>('id'),
+    ];
+    if (ids.isEmpty) return 0;
+    final files = await (_db.select(
+      _db.evidenceItems,
+    )..where((e) => e.incidentId.isIn(ids))).get();
+    await _db.transaction(() async {
+      await (_db.delete(
+        _db.evidenceItems,
+      )..where((e) => e.incidentId.isIn(ids))).go();
+      await (_db.delete(_db.incidents)..where((i) => i.id.isIn(ids))).go();
+    });
+    final root = await _root;
+    for (final r in files) {
+      for (final f in [
+        resolve(root, r.path),
+        resolve(root, thumbnailPathOf(r.incidentId, r.id)),
+      ]) {
+        if (f.existsSync()) await f.delete();
+      }
+    }
+    _signals.notify();
+    return ids.length;
+  });
 
   /// HEAD → lưu offset thật của server. `Ok(true)`: bước sau gửi đúng chỗ.
   Future<Result<bool>> _resync(String id, String uploadId) async {

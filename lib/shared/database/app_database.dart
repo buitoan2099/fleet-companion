@@ -16,7 +16,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -44,6 +44,11 @@ class AppDatabase extends _$AppDatabase {
         await customStatement(
           'UPDATE incidents SET submitted_at_ms = occurred_at_ms',
         );
+      }
+      if (from < 7) {
+        // Hàng cũ để NULL: người đăng nhập kế tiếp nhận (claimUnowned).
+        await m.addColumn(tripRecords, tripRecords.ownerId);
+        await m.addColumn(incidents, incidents.ownerId);
       }
     },
   );

@@ -1,8 +1,8 @@
 import 'package:fleet_companion/features/incident/bloc/upload_indicator_cubit.dart';
 import 'package:fleet_companion/features/incident/widgets/incident_header.dart';
-import 'package:fleet_companion/modules/evidence/evidence.dart';
 import 'package:fleet_companion/shared/extensions/extensions.dart';
 import 'package:fleet_companion/shared/theme/app_dimens.dart';
+import 'package:fleet_companion/shared/theme/tone.dart';
 import 'package:fleet_companion/shared/ui/base/app_assets.dart';
 import 'package:fleet_companion/shared/ui/base/app_icon.dart';
 import 'package:fleet_companion/shared/ui/widgets/app_bottom_sheet.dart';
@@ -15,6 +15,9 @@ import 'package:intl/intl.dart';
 /// Bấm nút tròn nổi khi có ≥ 2 sự cố đang tải, hoặc khi đã tải xong: liệt kê
 /// từng sự cố + tiến độ (cập nhật trực tiếp), chọn → trả id để mở màn Ghi
 /// nhận sự cố. Đã xong → thêm nút "Ẩn" (ẩn nút nổi, sheet tự đóng).
+///
+/// Chạm dòng đã hết việc → bỏ dòng khỏi danh sách (`dismiss`): đã tải xong thì
+/// mở sự cố, bị xoá hết file thì chỉ bỏ dòng (không còn gì để mở).
 class UploadIncidentsSheet extends StatelessWidget {
   const UploadIncidentsSheet({super.key});
 
@@ -32,14 +35,19 @@ class UploadIncidentsSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final lang = context.lang;
     return BlocConsumer<UploadIndicatorCubit, UploadIndicatorState>(
-      // Nút ẩn trong lúc sheet mở → không còn gì để chọn.
+      // Nút ẩn trong lúc sheet mở → không còn gì để chọn. `isCurrent`: sheet
+      // đang đóng (vừa chọn một dòng) thì không pop thêm lần nữa.
       listenWhen: (_, next) => next is UploadIndicatorHidden,
-      listener: (context, _) => Navigator.of(context).pop(),
+      listener: (context, _) {
+        if (ModalRoute.of(context)?.isCurrent ?? false) {
+          Navigator.of(context).pop();
+        }
+      },
       builder: (context, state) {
         final (done, incidents) = switch (state) {
           UploadIndicatorActive(:final incidents) => (false, incidents),
           UploadIndicatorDone(:final incidents) => (true, incidents),
-          UploadIndicatorHidden() => (false, const <IncidentUpload>[]),
+          UploadIndicatorHidden() => (false, const <UploadRow>[]),
         };
         return Column(
           mainAxisSize: MainAxisSize.min,
@@ -53,7 +61,7 @@ class UploadIncidentsSheet extends StatelessWidget {
               ),
             ),
             for (final i in incidents)
-              _IncidentRow(key: ValueKey(i.incidentId), upload: i, done: done),
+              _IncidentRow(key: ValueKey(i.incidentId), row: i, done: done),
             if (done)
               OutlinedButton(
                 style: OutlinedButton.styleFrom(
@@ -70,9 +78,9 @@ class UploadIncidentsSheet extends StatelessWidget {
 }
 
 class _IncidentRow extends StatelessWidget {
-  const _IncidentRow({required this.upload, required this.done, super.key});
+  const _IncidentRow({required this.row, required this.done, super.key});
 
-  final IncidentUpload upload;
+  final UploadRow row;
   final bool done;
 
   @override
@@ -80,28 +88,45 @@ class _IncidentRow extends StatelessWidget {
     final lang = context.lang;
     final colors = context.appColors;
     final locale = Localizations.localeOf(context).toLanguageTag();
+    final upload = row.upload;
     final look = IncidentHeader.lookOf(lang, upload.type);
     final time = DateFormat.Hm(locale).format(upload.occurredAt.toLocal());
-    final finished =
-        done || (upload.activeCount == 0 && upload.errorCount == 0);
-    final status = finished
-        ? lang.uploadSheetIncidentDone
-        : upload.activeCount > 0
-        ? lang.uploadSheetIncidentActive(
-            upload.activeCount,
-            (upload.progress * 100).floor(),
-          )
-        : lang.uploadIndicatorErrors(upload.errorCount);
+    final removed = row.status == UploadRowStatus.removed;
+    final status = switch (row.status) {
+      UploadRowStatus.removed => lang.uploadSheetIncidentRemoved,
+      UploadRowStatus.uploaded when row.deletedCount > 0 =>
+        lang.uploadSheetIncidentDoneDeleted(row.deletedCount),
+      UploadRowStatus.uploaded => lang.uploadSheetIncidentDone,
+      UploadRowStatus.inProgress when upload.activeCount > 0 =>
+        lang.uploadSheetIncidentActive(
+          upload.activeCount,
+          (upload.progress * 100).floor(),
+        ),
+      UploadRowStatus.inProgress => lang.uploadIndicatorErrors(
+        upload.errorCount,
+      ),
+    };
     return ListItemCard(
-      leading: ToneAvatar(icon: look.icon, tone: look.tone),
+      leading: ToneAvatar(
+        icon: removed ? AppIcons.trash : look.icon,
+        tone: removed ? Tone.neutral : look.tone,
+      ),
       title: '${look.label} · $time',
       subtitle: status,
-      trailing: AppIcon(
-        AppIcons.chevronRight,
-        size: 20,
-        color: colors.textMuted,
-      ),
-      onTap: () => Navigator.of(context).pop(upload.incidentId),
+      trailing: removed
+          ? AppIcon(AppIcons.close, size: 18, color: colors.textMuted)
+          : AppIcon(AppIcons.chevronRight, size: 20, color: colors.textMuted),
+      onTap: () {
+        final cubit = context.read<UploadIndicatorCubit>();
+        if (removed) {
+          cubit.dismiss(row.incidentId);
+          return;
+        }
+        // Đóng sheet trước, rồi mới bỏ dòng: bỏ dòng cuối → nút ẩn, sheet
+        // đang đóng thì listener không pop thêm.
+        Navigator.of(context).pop(row.incidentId);
+        if (row.settled) cubit.dismiss(row.incidentId);
+      },
     );
   }
 }

@@ -20,6 +20,8 @@ Flutter 3.47.6 · Dart 3.13.5 · flutter_bloc · get_it + injectable · go_route
 Requirements: Flutter 3.47.6, Xcode (iOS 16+), Android Studio recent enough to sync **AGP 9.1** (`compileSdk 37`), CocoaPods.
 
 ```bash
+cp .env.example .env              # dev URLs (emulator / simulator)
+cp .env.prod.example .env.prod    # prod URL – set API_BASE_URL
 flutter pub get
 flutter gen-l10n
 dart run build_runner build -d
@@ -35,7 +37,7 @@ On a physical device, point the app to the mock server on your machine:
 flutter run --flavor dev -t lib/main_dev.dart --dart-define=API_URL=http://<your-LAN-IP>:8081
 ```
 
-Default dev URLs: Android emulator `http://10.0.2.2:8081`, iOS Simulator `http://localhost:8081`.
+Server URLs come from `.env` (dev: `API_ANDROID_BASE_URL`, `API_IOS_BASE_URL`) and `.env.prod` (prod: `API_BASE_URL`). Both files are git-ignored and required as assets – copy them from the `*.example` files before building or running tests. They are bundled into the app, so keep URLs only, never secrets. `--dart-define=API_URL=…` overrides the file in both flavors.
 
 ### Mock server
 

@@ -9,6 +9,12 @@ import androidx.core.app.ActivityCompat
 import com.demo.vehicle_link.source.SimulatorSource
 import com.demo.vehicle_link.source.TelemetryStreamHandler
 import com.demo.vehicle_link.source.VehicleSource
+import android.bluetooth.BluetoothAdapter
+import com.demo.vehicle_link.source.ble.BleDevicesStreamHandler
+import com.demo.vehicle_link.source.ble.BleSource
+import com.demo.vehicle_link.source.ble.GattTransport
+import com.demo.vehicle_link.source.ble.BleScanner
+import com.demo.vehicle_link.source.ble.BluetoothPermissions
 import com.demo.vehicle_link.trip.LocationPermissions
 import com.demo.vehicle_link.trip.NotificationPermissions
 import com.demo.vehicle_link.trip.TrackPointStreamHandler
@@ -45,6 +51,7 @@ class VehicleLinkPlugin :
     private var activity: ActivityPluginBinding? = null
     private var pendingPermission: CancellableContinuation<LocationPermissionStatus>? = null
     private var pendingNotification: CancellableContinuation<NotificationAccess>? = null
+    private var pendingBluetooth: CancellableContinuation<Boolean>? = null
 
     /** Người dùng vừa bấm thông báo chuyến đi; Dart đọc một lần qua [consumeOpenTripRequest]. */
     private var openTripRequested = false
@@ -60,12 +67,17 @@ class VehicleLinkPlugin :
     private val telemetryHandler = TelemetryStreamHandler(scope, { source })
     private var telemetryChannel: StreamTelemetryEventChannel? = null
 
+    private val bleDevicesHandler = BleDevicesStreamHandler()
+    private var bleDevicesChannel: StreamBleDevicesEventChannel? = null
+    private val bleScanner = BleScanner(scope) { bleDevicesHandler.send(it) }
+
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         VehicleLinkHostApi.setUp(binding.binaryMessenger, this)
         flutterApi = VehicleLinkFlutterApi(binding.binaryMessenger)
         telemetryChannel = StreamTelemetryStreamHandler.register(binding.binaryMessenger,telemetryHandler)
         context = binding.applicationContext
         trackPointChannel = StreamTrackPointsStreamHandler.register(binding.binaryMessenger, trackPointHandler)
+        bleDevicesChannel = StreamBleDevicesStreamHandler.register(binding.binaryMessenger, bleDevicesHandler)
         TripRecorder.addListener(this)
     }
 
@@ -78,9 +90,11 @@ class VehicleLinkPlugin :
         TripRecorder.removeListener(this)
         trackPointChannel?.setStreamHandler(null)
         trackPointChannel = null
+        bleScanner.stop()
+        bleDevicesChannel?.setStreamHandler(null)
+        bleDevicesChannel = null
         scope.coroutineContext.cancelChildren()
-        source?.disconnect()
-        source = null
+        releaseSource()
         flutterApi = null
     }
 
@@ -88,22 +102,53 @@ class VehicleLinkPlugin :
     override suspend fun connect(
         source: SourceType,
         scenario: DrivingScenario,
+        deviceId: String?,
     ) {
-        if(source == SourceType.BLE){
-            throw FlutterError("NOT_SUPPORTED", "BLE chưa hỗ trợ", null)
+        telemetryHandler.stop()
+        releaseSource()
+        val s: VehicleSource = when (source) {
+            SourceType.SIMULATOR -> {
+                delay(600.milliseconds)
+                SimulatorSource()
+            }
+            SourceType.BLE -> createBleSource(deviceId)
         }
-        delay(600.milliseconds)
-        this.source?.disconnect()
-        val sim = SimulatorSource().apply { connect(scenario) }
-        this.source = sim
+        // Nguồn tự đổi trạng thái sau khi đã nối (BLE rớt / tự nối lại).
+        s.onConnectionChanged = { connected, reason ->
+            notifyConnection(connected, reason)
+            if (connected) telemetryHandler.start() // vòng đẩy đã tự dừng khi mất kết nối
+        }
+        s.connect(scenario) // lỗi từng lớp ném FlutterError riêng
+        this.source = s
         notifyConnection(true, null)
         telemetryHandler.start()
     }
 
-    override fun disconnect() {
-        telemetryHandler.stop()
+    /** Kiểm quyền / Bluetooth / id rồi tạo nguồn – chưa kết nối. */
+    private fun createBleSource(deviceId: String?): BleSource {
+        val adapter = BluetoothPermissions.adapter(context)
+            ?: throw FlutterError(ErrorCode.NOT_SUPPORTED, "Máy không có Bluetooth", null)
+        if (!BluetoothPermissions.granted(context)) {
+            throw FlutterError(ErrorCode.PERMISSION_DENIED, "bluetooth", null)
+        }
+        if (!adapter.isEnabled) throw FlutterError(ErrorCode.BLUETOOTH_OFF, "Bluetooth đang tắt", null)
+        if (deviceId == null || !BluetoothAdapter.checkBluetoothAddress(deviceId)) {
+            throw FlutterError(ErrorCode.CONNECT_FAILED, "deviceId không hợp lệ", deviceId)
+        }
+        bleScanner.stop() // đang quét làm kết nối chậm / lỗi 133 trên nhiều máy
+        return BleSource(adapter.getRemoteDevice(deviceId), GattTransport(context), scope)
+    }
+
+    /** Gỡ callback trước khi ngắt: nguồn cũ không được báo trạng thái nữa. */
+    private fun releaseSource() {
+        source?.onConnectionChanged = null
         source?.disconnect()
         source = null
+    }
+
+    override fun disconnect() {
+        telemetryHandler.stop()
+        releaseSource()
         notifyConnection(false, "user")
     }
 
@@ -128,9 +173,9 @@ class VehicleLinkPlugin :
         LocationPermissions.status(context)
 
     override suspend fun requestLocationPermission(background: Boolean): LocationPermissionStatus {
-        val binding = activity ?: throw FlutterError("NO_ACTIVITY", "Không có Activity để xin quyền", null)
+        val binding = activity ?: throw FlutterError(ErrorCode.NO_ACTIVITY, "Không có Activity để xin quyền", null)
         if (pendingPermission != null) {
-            throw FlutterError("REQUEST_IN_PROGRESS", "Đang chờ kết quả xin quyền", null)
+            throw FlutterError(ErrorCode.REQUEST_IN_PROGRESS, "Đang chờ kết quả xin quyền", null)
         }
         val permissions = LocationPermissions.permissionsFor(context, background)
             ?: return LocationPermissions.status(context)
@@ -154,6 +199,10 @@ class VehicleLinkPlugin :
             finishNotificationRequest()
             true
         }
+        BluetoothPermissions.REQUEST_CODE -> {
+            finishBluetoothRequest()
+            true
+        }
         else -> false
     }
 
@@ -171,9 +220,9 @@ class VehicleLinkPlugin :
     override suspend fun requestNotificationPermission(): NotificationAccess {
         val permissions = NotificationPermissions.permissionsToRequest(context)
             ?: return NotificationPermissions.status(context)
-        val binding = activity ?: throw FlutterError("NO_ACTIVITY", "Không có Activity để xin quyền", null)
+        val binding = activity ?: throw FlutterError(ErrorCode.NO_ACTIVITY, "Không có Activity để xin quyền", null)
         if (pendingNotification != null) {
-            throw FlutterError("REQUEST_IN_PROGRESS", "Đang chờ kết quả xin quyền", null)
+            throw FlutterError(ErrorCode.REQUEST_IN_PROGRESS, "Đang chờ kết quả xin quyền", null)
         }
         // Đã bị chặn: hệ thống trả kết quả ngay, không hiện hộp thoại → gọi lại vô hại.
         return suspendCancellableCoroutine { cont ->
@@ -189,6 +238,41 @@ class VehicleLinkPlugin :
         if (cont.isActive) cont.resume(NotificationPermissions.afterRequest(context, activity?.activity))
     }
 
+    // ---------- Bluetooth ----------
+
+    override suspend fun bluetoothState(): BluetoothState = BluetoothPermissions.state(context)
+
+    override suspend fun requestBluetoothPermission(): Boolean {
+        if (BluetoothPermissions.granted(context)) return true
+        val binding = activity ?: throw FlutterError(ErrorCode.NO_ACTIVITY, "Không có Activity để xin quyền", null)
+        if (pendingBluetooth != null) {
+            throw FlutterError(ErrorCode.REQUEST_IN_PROGRESS, "Đang chờ kết quả xin quyền", null)
+        }
+        return suspendCancellableCoroutine { cont ->
+            pendingBluetooth = cont
+            cont.invokeOnCancellation { pendingBluetooth = null }
+            ActivityCompat.requestPermissions(binding.activity, BluetoothPermissions.required(), BluetoothPermissions.REQUEST_CODE)
+        }
+    }
+
+    private fun finishBluetoothRequest() {
+        val cont = pendingBluetooth ?: return
+        pendingBluetooth = null
+        if (cont.isActive) cont.resume(BluetoothPermissions.granted(context))
+    }
+
+    override suspend fun startBleScan(timeoutMs: Long) {
+        val adapter = BluetoothPermissions.adapter(context)
+            ?: throw FlutterError(ErrorCode.NOT_SUPPORTED, "Máy không có Bluetooth", null)
+        if (!BluetoothPermissions.granted(context)) {
+            throw FlutterError(ErrorCode.PERMISSION_DENIED, "bluetooth", null)
+        }
+        if (!adapter.isEnabled) throw FlutterError(ErrorCode.BLUETOOTH_OFF, "Bluetooth đang tắt", null)
+        bleScanner.start(adapter, timeoutMs)
+    }
+
+    override fun stopBleScan() = bleScanner.stop()
+
     override fun openAppSettings() {
         val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
         val act = activity?.activity
@@ -200,7 +284,7 @@ class VehicleLinkPlugin :
 
     override suspend fun startTrip(config: TripConfig): String {
         if (TripRecorder.current(context)?.state == TripState.RECORDING) {
-            throw FlutterError("TRIP_ACTIVE", "Đang có chuyến đang ghi", null)
+            throw FlutterError(ErrorCode.TRIP_ACTIVE, "Đang có chuyến đang ghi", null)
         }
         requireCanRecord()
         val id = TripRecorder.begin(context, config)
@@ -209,7 +293,7 @@ class VehicleLinkPlugin :
         } catch (e: IllegalStateException) {
             // Android 12+: ForegroundServiceStartNotAllowedException khi app không hiển thị.
             TripRecorder.end(context)
-            throw FlutterError("START_FAILED", e.message, null)
+            throw FlutterError(ErrorCode.START_FAILED, e.message, null)
         }
         TripRecorder.notifyStatus(context)
         return id
@@ -218,19 +302,19 @@ class VehicleLinkPlugin :
     override suspend fun resumeTrip(config: TripConfig) {
         // current() cũng đánh dấu "killed" / "permission" nếu process đã chết.
         val status = TripRecorder.current(context)
-            ?: throw FlutterError("NO_TRIP", "Không có chuyến để ghi tiếp", null)
+            ?: throw FlutterError(ErrorCode.NO_TRIP, "Không có chuyến để ghi tiếp", null)
         if (status.state == TripState.RECORDING) {
-            throw FlutterError("TRIP_ACTIVE", "Chuyến đang được ghi", null)
+            throw FlutterError(ErrorCode.TRIP_ACTIVE, "Chuyến đang được ghi", null)
         }
         requireCanRecord()
         val previousReason = TripRecorder.reopen(context, config)
-            ?: throw FlutterError("NO_TRIP", "Không có chuyến để ghi tiếp", null)
+            ?: throw FlutterError(ErrorCode.NO_TRIP, "Không có chuyến để ghi tiếp", null)
         try {
             TripRecordingService.start(context)
         } catch (e: IllegalStateException) {
             // Android 12+: không được khởi động FGS khi app không hiển thị → về lại gián đoạn.
             TripRecorder.markInterrupted(context, previousReason, showNotification = false)
-            throw FlutterError("START_FAILED", e.message, null)
+            throw FlutterError(ErrorCode.START_FAILED, e.message, null)
         }
         TripRecorder.notifyStatus(context)
     }
@@ -239,9 +323,9 @@ class VehicleLinkPlugin :
     private fun requireCanRecord() {
         val p = LocationPermissions.status(context)
         if (p.access == LocationAccess.DENIED || p.access == LocationAccess.DENIED_FOREVER) {
-            throw FlutterError("PERMISSION_DENIED", "Chưa có quyền vị trí", null)
+            throw FlutterError(ErrorCode.PERMISSION_DENIED, "Chưa có quyền vị trí", null)
         }
-        if (!p.serviceEnable) throw FlutterError("GPS_OFF", "Dịch vụ vị trí đang tắt", null)
+        if (!p.serviceEnable) throw FlutterError(ErrorCode.GPS_OFF, "Dịch vụ vị trí đang tắt", null)
     }
 
     override suspend fun stopTrip() {
@@ -273,7 +357,7 @@ class VehicleLinkPlugin :
 
     override suspend fun deleteTripJournal(tripId: String) {
         val deleted = onTripIo { TripRecorder.deleteJournal(context, tripId) }
-        if (!deleted) throw FlutterError("TRIP_ACTIVE", "Chuyến chưa kết thúc, không xoá journal", null)
+        if (!deleted) throw FlutterError(ErrorCode.TRIP_ACTIVE, "Chuyến chưa kết thúc, không xoá journal", null)
     }
 
     /** Chạy [block] trên ioThread của TripRecorder, trả kết quả về coroutine. */
@@ -330,12 +414,13 @@ class VehicleLinkPlugin :
         activity = null
         finishPermissionRequest() // không để Dart chờ mãi
         finishNotificationRequest()
+        finishBluetoothRequest()
     }
 
     private fun requireSource(): VehicleSource {
         val s = source
         if (s == null || !s.isConnected) {
-            throw FlutterError("NOT_CONNECTED", "Chưa kết nối xe", null)
+            throw FlutterError(ErrorCode.NOT_CONNECTED, "Chưa kết nối xe", null)
         }
         return s
     }

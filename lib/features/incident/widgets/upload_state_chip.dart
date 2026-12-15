@@ -21,7 +21,7 @@ EvidenceStateLook evidenceStateLook(AppLocalizations lang, Evidence e) =>
       EvidenceState.hashing => (
         label: lang.evidenceHashing,
         tone: Tone.neutral,
-        icon: AppIcons.hash,
+        icon: AppIcons.sync,
       ),
       EvidenceState.hashed => (
         label: lang.evidenceQueued,

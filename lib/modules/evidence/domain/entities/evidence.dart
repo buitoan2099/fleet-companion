@@ -76,11 +76,18 @@ abstract class IncidentUpload with _$IncidentUpload {
     required DateTime occurredAt,
     @Default(0) int activeCount,
     @Default(0) int errorCount,
+
+    /// File đã `verified` của sự cố còn đang tải – cùng [activeCount] và
+    /// [errorCount] cho biết số file hiện có (số giảm = có file bị xoá).
+    @Default(0) int doneCount,
     @Default(0) int uploadedBytes,
     @Default(0) int totalBytes,
   }) = _IncidentUpload;
 
   const IncidentUpload._();
+
+  /// Số file của sự cố đang được tính trong đợt tải.
+  int get fileCount => activeCount + errorCount + doneCount;
 
   double get progress => totalBytes == 0 ? 0 : uploadedBytes / totalBytes;
 }

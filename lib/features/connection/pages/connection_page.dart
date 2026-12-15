@@ -1,4 +1,6 @@
 import 'package:fleet_companion/features/connection/bloc/connection_cubit.dart';
+import 'package:fleet_companion/features/connection/widgets/ble_section.dart';
+import 'package:fleet_companion/features/connection/widgets/connection_chip.dart';
 import 'package:fleet_companion/modules/vehicle/vehicle.dart';
 import 'package:fleet_companion/shared/error/failure_message.dart';
 import 'package:fleet_companion/shared/extensions/extensions.dart';
@@ -11,10 +13,8 @@ import 'package:fleet_companion/shared/ui/widgets/app_card.dart';
 import 'package:fleet_companion/shared/ui/widgets/app_segmented.dart';
 import 'package:fleet_companion/shared/ui/widgets/app_toast.dart';
 import 'package:fleet_companion/shared/ui/widgets/app_top_bar.dart';
-import 'package:fleet_companion/shared/ui/widgets/list_item_card.dart';
 import 'package:fleet_companion/shared/ui/widgets/radio_card.dart';
 import 'package:fleet_companion/shared/ui/widgets/section_title.dart';
-import 'package:fleet_companion/shared/ui/widgets/status_chip.dart';
 import 'package:fleet_companion/shared/ui/widgets/tone_avatar.dart';
 import 'package:fleet_companion/shared/ui/widgets/top_bar_layout.dart';
 import 'package:flutter/material.dart';
@@ -71,12 +71,12 @@ class ConnectionPage extends StatelessWidget {
                             if (state.source == VehicleSourceType.simulator)
                               _SimulatorCard(state: state)
                             else
-                              const _BleSection(),
+                              BleSection(state: state),
                           ],
                         ),
                       ),
                     ),
-                    _ActionButton(connection: state.connection),
+                    _ActionButton(state: state),
                     const SizedBox(height: AppSpacing.xxxl),
                   ],
                 ),
@@ -152,7 +152,7 @@ class _SimulatorCard extends StatelessWidget {
                   ],
                 ),
               ),
-              _ConnectionChip(connection: state.connection),
+              ConnectionChip(connection: state.connection),
             ],
           ),
           SectionTitle(lang.vehicleScenario),
@@ -182,81 +182,10 @@ class _SimulatorCard extends StatelessWidget {
   }
 }
 
-class _ConnectionChip extends StatelessWidget {
-  const _ConnectionChip({required this.connection});
-
-  final VehicleConnection connection;
-
-  @override
-  Widget build(BuildContext context) {
-    final lang = context.lang;
-    final (label, tone) = switch (connection) {
-      VehicleConnecting() => (lang.vehicleConnecting, Tone.primary),
-      VehicleConnected() => (
-        lang.vehicleConnectedVia(lang.vehicleSourceSimulator),
-        Tone.success,
-      ),
-      VehicleDisconnected(failure: _?) => (
-        lang.vehicleConnectFailed,
-        Tone.error,
-      ),
-      VehicleDisconnected() => (lang.vehicleReady, Tone.success),
-    };
-    return StatusChip(label: label, tone: tone, showDot: true);
-  }
-}
-
-class _BleSection extends StatelessWidget {
-  const _BleSection();
-
-  /// Dữ liệu mẫu theo mockup – thay bằng kết quả quét BLE khi làm BleObdSource.
-  static const _sampleDevice = 'OBDII-ELM327';
-  static const _sampleRssi = -62;
-
-  @override
-  Widget build(BuildContext context) {
-    final lang = context.lang;
-    final colors = context.appColors;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        AppCard(
-          child: Row(
-            spacing: AppSpacing.md,
-            children: [
-              const ToneAvatar(icon: AppIcons.bluetooth, tone: Tone.warning),
-              Expanded(
-                child: Text(
-                  lang.vehicleBleNotSupported,
-                  style: context.textTheme.bodyMedium,
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: AppSpacing.lg),
-        SectionTitle(lang.vehicleNearbyDevices),
-        ListItemCard(
-          dimmed: true,
-          leading: const ToneAvatar(icon: AppIcons.bluetooth),
-          title: _sampleDevice,
-          subtitle:
-              '${lang.vehicleSignal(_sampleRssi)} · ${lang.vehicleNotPaired}',
-          trailing: AppIcon(
-            AppIcons.chevronRight,
-            size: 20,
-            color: colors.textMuted,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
 class _ActionButton extends StatelessWidget {
-  const _ActionButton({required this.connection});
+  const _ActionButton({required this.state});
 
-  final VehicleConnection connection;
+  final ConnectionScreenState state;
 
   @override
   Widget build(BuildContext context) {
@@ -266,7 +195,7 @@ class _ActionButton extends StatelessWidget {
     return SizedBox(
       width: double.infinity,
       height: 56,
-      child: switch (connection) {
+      child: switch (state.connection) {
         VehicleConnected() => FilledButton(
           // Nút "nguy hiểm": nền error, chữ trắng.
           style: FilledButton.styleFrom(
@@ -285,8 +214,13 @@ class _ActionButton extends StatelessWidget {
           label: Text(lang.vehicleConnecting),
         ),
         VehicleDisconnected() => FilledButton.icon(
-          onPressed: cubit.connect,
-          icon: AppIcon(AppIcons.bluetooth, size: 20, color: colors.onPrimary),
+          // BLE chưa chọn thiết bị → khoá.
+          onPressed: state.canConnect ? cubit.connect : null,
+          icon: AppIcon(
+            AppIcons.bluetooth,
+            size: 20,
+            color: state.canConnect ? colors.onPrimary : colors.textMuted,
+          ),
           label: Text(lang.vehicleConnect),
         ),
       },

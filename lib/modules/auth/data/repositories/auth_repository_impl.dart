@@ -3,10 +3,12 @@ import 'dart:async';
 import 'package:fleet_companion/core/result/result.dart';
 import 'package:fleet_companion/modules/auth/data/datasources/auth_api.dart';
 import 'package:fleet_companion/modules/auth/data/datasources/biometric_auth.dart';
+import 'package:fleet_companion/modules/auth/data/datasources/known_accounts.dart';
 import 'package:fleet_companion/modules/auth/data/datasources/session_api.dart';
 import 'package:fleet_companion/modules/auth/data/datasources/token_refresher.dart';
 import 'package:fleet_companion/modules/auth/data/datasources/token_storage.dart';
 import 'package:fleet_companion/modules/auth/domain/entities/auth_session.dart';
+import 'package:fleet_companion/modules/auth/domain/entities/auth_user.dart';
 import 'package:fleet_companion/modules/auth/domain/entities/biometric_kind.dart';
 import 'package:fleet_companion/modules/auth/domain/repositories/auth_repository.dart';
 import 'package:fleet_companion/shared/error/failure_mapper.dart';
@@ -31,6 +33,7 @@ class AuthRepositoryImpl implements AuthRepository {
     this._biometric,
     this._refresher,
     this._session,
+    this._known,
   ) {
     _expiredSub = _refresher.sessionExpired.listen((_) => unawaited(_expire()));
   }
@@ -40,6 +43,7 @@ class AuthRepositoryImpl implements AuthRepository {
   final BiometricAuth _biometric;
   final TokenRefresher _refresher;
   final SessionApi _session;
+  final KnownAccounts _known;
 
   /// Chờ server tối đa chừng này ở splash. Server ngủ (Render free dậy mất
   /// 30–60 s) / mạng chậm → vào app luôn; request vẫn chạy tiếp, phiên bị từ
@@ -73,6 +77,8 @@ class AuthRepositoryImpl implements AuthRepository {
       _emit(const AuthSession.signedOut());
       return unit;
     }
+    // Phiên lưu từ trước khi có danh sách này → ghi bù.
+    await _known.remember(user);
     if (!await _sessionAlive()) {
       // TokenRefresher đã xoá token; xoá nốt user + cờ sinh trắc học.
       await _expire();
@@ -129,6 +135,7 @@ class AuthRepositoryImpl implements AuthRepository {
           return Err(failure);
         }
         if (oldRefresh != null) unawaited(_revoke(oldRefresh));
+        await _known.remember(user);
         _emit(
           AuthSession.signedIn(user: user, biometricEnabled: keepBiometric),
         );
@@ -147,6 +154,9 @@ class AuthRepositoryImpl implements AuthRepository {
     }
     return result;
   }
+
+  @override
+  AuthUser? knownUser(String id) => _known.find(id);
 
   @override
   Future<BiometricKind?> availableBiometric() => _biometric.availableKind();

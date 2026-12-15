@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Fleet Companion</string>
+	<string>$(APP_DISPLAY_NAME)</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -76,7 +76,7 @@
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
 	<string>Fleet Companion keeps recording your trip when the app is in the background.</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
-	<string>Fleet Companion connects to your vehicle's Bluetooth OBD device.</string>
+	<string>Fleet Companion connects to your vehicle&apos;s Bluetooth OBD device.</string>
 	<key>NSMotionUsageDescription</key>
 	<string>Fleet Companion detects harsh braking using motion sensors.</string>
 	<key>NSAppTransportSecurity</key>

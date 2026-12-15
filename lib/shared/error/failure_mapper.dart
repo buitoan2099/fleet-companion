@@ -5,6 +5,7 @@ import 'package:fleet_companion/core/result/result.dart';
 import 'package:flutter/services.dart';
 import 'package:json_annotation/json_annotation.dart';
 import 'package:local_auth/local_auth.dart';
+import 'package:vehicle_link/vehicle_link.dart';
 
 /// "Dịch" exception của từng nguồn sang [Failure]. Chỉ dùng ở lớp **data**
 /// (repository impl / datasource) – domain và UI không import file này.
@@ -58,16 +59,23 @@ String? _serverMessage(Object? data) {
 // Native (plugin)
 // ============================================================================
 
-/// Code phải khớp với `FlutterError` (Kotlin) / `PigeonError` (Swift).
+/// Mã lỗi native: [VehicleLinkErrorCode] (plugin giữ ba bản Dart / Kotlin /
+/// Swift khớp nhau). Mã mới cần câu riêng → thêm nhánh ở đây.
 Failure failureFromPlatform(PlatformException e) {
   return switch (e.code) {
-    'NOT_CONNECTED' => const NotConnectedFailure(),
-    'NOT_SUPPORTED' => NotSupportedFailure(e.message),
-    'PERMISSION_DENIED' => PermissionFailure(e.message),
-    'GPS_OFF' => const LocationServiceOffFailure(),
-    'TRIP_ACTIVE' => const TripActiveFailure(),
+    VehicleLinkErrorCode.notConnected => const NotConnectedFailure(),
+    VehicleLinkErrorCode.notSupported => NotSupportedFailure(e.message),
+    VehicleLinkErrorCode.permissionDenied => PermissionFailure(e.message),
+    VehicleLinkErrorCode.gpsOff => const LocationServiceOffFailure(),
+    VehicleLinkErrorCode.tripActive => const TripActiveFailure(),
+    VehicleLinkErrorCode.bluetoothOff => const BluetoothOffFailure(),
+    VehicleLinkErrorCode.deviceIncompatible =>
+      const DeviceIncompatibleFailure(),
+    VehicleLinkErrorCode.vehicleNotResponding =>
+      const VehicleNotRespondingFailure(),
     // START_FAILED (Android không cho chạy service khi app ở nền), NO_ACTIVITY,
-    // REQUEST_IN_PROGRESS: lỗi hiếm, người dùng chỉ cần "thử lại" → NativeFailure.
+    // REQUEST_IN_PROGRESS, CONNECT_FAILED: người dùng chỉ cần "thử lại" →
+    // NativeFailure.
     // Pigeon: native chưa setUp / chưa build lại → không có ai trả lời
     'channel-error' => NativeFailure(e.code, e.message),
     _ => NativeFailure(e.code, e.message),

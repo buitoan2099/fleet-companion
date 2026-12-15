@@ -380,6 +380,24 @@ abstract class AppLocalizations {
   /// **'A trip is already being recorded'**
   String get errorTripActive;
 
+  /// No description provided for @errorBluetoothOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Bluetooth is off. Turn it on to connect.'**
+  String get errorBluetoothOff;
+
+  /// No description provided for @errorDeviceIncompatible.
+  ///
+  /// In en, this message translates to:
+  /// **'This device isn\'t an OBD-II reader'**
+  String get errorDeviceIncompatible;
+
+  /// No description provided for @errorVehicleNotResponding.
+  ///
+  /// In en, this message translates to:
+  /// **'The vehicle isn\'t responding. Turn the ignition on and try again.'**
+  String get errorVehicleNotResponding;
+
   /// No description provided for @signIn.
   ///
   /// In en, this message translates to:
@@ -698,23 +716,95 @@ abstract class AppLocalizations {
   /// **'Harsh braking + fault code P0301'**
   String get vehicleScenarioIncidentHint;
 
-  /// No description provided for @vehicleBleNotSupported.
-  ///
-  /// In en, this message translates to:
-  /// **'Bluetooth OBD isn\'t supported in this build yet – use the Simulator.'**
-  String get vehicleBleNotSupported;
-
   /// No description provided for @vehicleNearbyDevices.
   ///
   /// In en, this message translates to:
   /// **'Nearby BLE devices'**
   String get vehicleNearbyDevices;
 
-  /// No description provided for @vehicleNotPaired.
+  /// No description provided for @vehicleBleDescription.
   ///
   /// In en, this message translates to:
-  /// **'Not paired'**
-  String get vehicleNotPaired;
+  /// **'OBD-II reader (ELM327) over Bluetooth LE'**
+  String get vehicleBleDescription;
+
+  /// No description provided for @vehicleBluetoothOffHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on Bluetooth to find OBD readers nearby.'**
+  String get vehicleBluetoothOffHint;
+
+  /// No description provided for @vehicleOpenSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Settings'**
+  String get vehicleOpenSettings;
+
+  /// No description provided for @vehicleBluetoothUnauthorized.
+  ///
+  /// In en, this message translates to:
+  /// **'Bluetooth permission needed'**
+  String get vehicleBluetoothUnauthorized;
+
+  /// No description provided for @vehicleBluetoothUnauthorizedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow Bluetooth to find and connect to the OBD reader.'**
+  String get vehicleBluetoothUnauthorizedHint;
+
+  /// No description provided for @vehicleAllowBluetooth.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow'**
+  String get vehicleAllowBluetooth;
+
+  /// No description provided for @vehicleBluetoothUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'This phone doesn\'t support Bluetooth LE'**
+  String get vehicleBluetoothUnsupported;
+
+  /// No description provided for @vehicleNoDevicesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Plug the OBD reader into the car, turn the ignition on, then scan again.'**
+  String get vehicleNoDevicesHint;
+
+  /// No description provided for @vehicleScanning.
+  ///
+  /// In en, this message translates to:
+  /// **'Searching for devices…'**
+  String get vehicleScanning;
+
+  /// No description provided for @vehicleDevicesUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'Used before'**
+  String get vehicleDevicesUsed;
+
+  /// No description provided for @vehicleDevicesObd.
+  ///
+  /// In en, this message translates to:
+  /// **'OBD readers'**
+  String get vehicleDevicesObd;
+
+  /// No description provided for @vehicleDevicesOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Other devices ({count})'**
+  String vehicleDevicesOther(int count);
+
+  /// No description provided for @vehicleNotInRange.
+  ///
+  /// In en, this message translates to:
+  /// **'Not in range'**
+  String get vehicleNotInRange;
+
+  /// No description provided for @vehicleUnnamedDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'Unnamed device'**
+  String get vehicleUnnamedDevice;
 
   /// No description provided for @vehicleSignal.
   ///
@@ -1733,13 +1823,13 @@ abstract class AppLocalizations {
   /// No description provided for @evidenceHashing.
   ///
   /// In en, this message translates to:
-  /// **'Checking'**
+  /// **'Preparing'**
   String get evidenceHashing;
 
   /// No description provided for @evidenceHashingDetail.
   ///
   /// In en, this message translates to:
-  /// **'computing SHA-256'**
+  /// **'preparing to upload'**
   String get evidenceHashingDetail;
 
   /// No description provided for @evidenceQueued.
@@ -1775,13 +1865,13 @@ abstract class AppLocalizations {
   /// No description provided for @evidenceMismatch.
   ///
   /// In en, this message translates to:
-  /// **'Hash mismatch'**
+  /// **'Re-upload needed'**
   String get evidenceMismatch;
 
   /// No description provided for @evidenceMismatchDetail.
   ///
   /// In en, this message translates to:
-  /// **'The server copy differs from the original – upload again'**
+  /// **'The uploaded file was corrupted – upload it again'**
   String get evidenceMismatchDetail;
 
   /// No description provided for @evidenceMissing.
@@ -1801,42 +1891,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Uploaded'**
   String get evidenceUploaded;
-
-  /// No description provided for @evidenceChunk.
-  ///
-  /// In en, this message translates to:
-  /// **'Chunk size'**
-  String get evidenceChunk;
-
-  /// Name of the hash algorithm; usually not translated.
-  ///
-  /// In en, this message translates to:
-  /// **'SHA-256'**
-  String get evidenceShaTitle;
-
-  /// No description provided for @evidenceShaPending.
-  ///
-  /// In en, this message translates to:
-  /// **'Not computed yet'**
-  String get evidenceShaPending;
-
-  /// No description provided for @evidenceShaNote.
-  ///
-  /// In en, this message translates to:
-  /// **'The server recomputes it after receiving every byte and compares → Verified'**
-  String get evidenceShaNote;
-
-  /// No description provided for @evidenceVerifiedNote.
-  ///
-  /// In en, this message translates to:
-  /// **'The server confirmed the SHA-256 matches'**
-  String get evidenceVerifiedNote;
-
-  /// No description provided for @evidenceCopied.
-  ///
-  /// In en, this message translates to:
-  /// **'Copied'**
-  String get evidenceCopied;
 
   /// No description provided for @evidenceRestart.
   ///
@@ -1957,6 +2011,84 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count} failed'**
   String incidentListErrors(int count);
+
+  /// No description provided for @authSignOutPending.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 item hasn\'t been sent yet} other{{count} items haven\'t been sent yet}}. They stay on this device and will be sent after you sign in to this account again.'**
+  String authSignOutPending(int count);
+
+  /// No description provided for @pendingAccountsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Unsent data from another account'**
+  String get pendingAccountsTitle;
+
+  /// No description provided for @pendingAccountsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This device still has unsent data. Sign in to that account to continue uploading, or cancel to discard it.'**
+  String get pendingAccountsBody;
+
+  /// No description provided for @pendingAccountsUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Another account'**
+  String get pendingAccountsUnknown;
+
+  /// No description provided for @pendingAccountsCounts.
+  ///
+  /// In en, this message translates to:
+  /// **'{trips} trips · {incidents} incidents'**
+  String pendingAccountsCounts(int trips, int incidents);
+
+  /// No description provided for @pendingAccountsSignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in'**
+  String get pendingAccountsSignIn;
+
+  /// No description provided for @pendingAccountsDiscard.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel upload'**
+  String get pendingAccountsDiscard;
+
+  /// No description provided for @pendingAccountsDiscardTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard unsent data?'**
+  String get pendingAccountsDiscardTitle;
+
+  /// No description provided for @pendingAccountsDiscardBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This data will be deleted from the device and can\'t be recovered. Data already on the server is not affected.'**
+  String get pendingAccountsDiscardBody;
+
+  /// No description provided for @pendingAccountsDiscardConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard'**
+  String get pendingAccountsDiscardConfirm;
+
+  /// No description provided for @pendingAccountsDiscarded.
+  ///
+  /// In en, this message translates to:
+  /// **'Unsent data discarded'**
+  String get pendingAccountsDiscarded;
+
+  /// No description provided for @uploadSheetIncidentRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Files deleted – nothing uploaded'**
+  String get uploadSheetIncidentRemoved;
+
+  /// No description provided for @uploadSheetIncidentDoneDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Uploaded · {count} deleted while uploading'**
+  String uploadSheetIncidentDoneDeleted(int count);
 }
 
 class _AppLocalizationsDelegate

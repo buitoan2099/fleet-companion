@@ -12,6 +12,10 @@ void main() {
     ('TRIP_ACTIVE', isA<TripActiveFailure>()),
     ('START_FAILED', isA<NativeFailure>()),
     ('REQUEST_IN_PROGRESS', isA<NativeFailure>()),
+    ('BLUETOOTH_OFF', isA<BluetoothOffFailure>()),
+    ('DEVICE_INCOMPATIBLE', isA<DeviceIncompatibleFailure>()),
+    ('VEHICLE_NOT_RESPONDING', isA<VehicleNotRespondingFailure>()),
+    ('CONNECT_FAILED', isA<NativeFailure>()),
   ]) {
     test('$code → ${matcher.runtimeType}', () {
       expect(failureFromPlatform(PlatformException(code: code)), matcher);

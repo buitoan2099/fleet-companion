@@ -14,6 +14,7 @@ import 'package:fleet_companion/modules/evidence/domain/entities/incident.dart';
 import 'package:fleet_companion/modules/evidence/domain/repositories/evidence_repository.dart';
 import 'package:fleet_companion/shared/database/app_database.dart';
 import 'package:fleet_companion/shared/error/failure_mapper.dart';
+import 'package:fleet_companion/shared/session/contracts/current_user.dart';
 import 'package:flutter/foundation.dart';
 import 'package:injectable/injectable.dart';
 import 'package:uuid/uuid.dart';
@@ -30,6 +31,9 @@ import 'package:uuid/uuid.dart';
 ///
 /// Video: thêm file thì đọc thời lượng + tạo ảnh thu nhỏ (`.thumbs/`) trước
 /// khi ghi hàng → tile hiện đủ ngay. Lỗi hai việc này chỉ mất phần xem trước.
+///
+/// Sự cố có chủ (người tạo); danh sách và tổng tải chỉ tính sự cố của người
+/// đang đăng nhập.
 @LazySingleton(as: EvidenceRepository)
 class EvidenceRepositoryImpl implements EvidenceRepository {
   EvidenceRepositoryImpl(
@@ -37,13 +41,15 @@ class EvidenceRepositoryImpl implements EvidenceRepository {
     EvidenceSignals signals,
     UploadsClient client,
     VideoThumbnailer thumbnailer,
-  ) : this.withOptions(db, signals, client, thumbnailer: thumbnailer);
+    CurrentUser user,
+  ) : this.withOptions(db, signals, client, user, thumbnailer: thumbnailer);
 
   @visibleForTesting
   EvidenceRepositoryImpl.withOptions(
     this._db,
     this._signals,
-    this._client, {
+    this._client,
+    this._user, {
     VideoThumbnailer? thumbnailer,
     Future<Directory> Function()? root,
     DateTime Function()? now,
@@ -56,6 +62,7 @@ class EvidenceRepositoryImpl implements EvidenceRepository {
   final AppDatabase _db;
   final EvidenceSignals _signals;
   final UploadsClient _client;
+  final CurrentUser _user;
   final VideoThumbnailer _thumbnailer;
   final Future<Directory> Function() _rootOf;
   final DateTime Function() _now;
@@ -96,6 +103,7 @@ class EvidenceRepositoryImpl implements EvidenceRepository {
             lat: Value(lat),
             lng: Value(lng),
             occurredAtMs: _now().millisecondsSinceEpoch,
+            ownerId: Value(_user.id),
           ),
         );
     _signals.notify(); // có việc mới cho bộ đồng bộ
@@ -109,13 +117,21 @@ class EvidenceRepositoryImpl implements EvidenceRepository {
           .watchSingleOrNull()
           .map((row) => row?.toEntity());
 
+  /// Chủ lấy lúc bắt đầu nghe: đổi tài khoản thì màn đã đóng (router về
+  /// màn đăng nhập), lần mở sau nghe lại.
+  Expression<bool> _mine($IncidentsTable i) {
+    final id = _user.id;
+    return id == null ? const Constant(false) : i.ownerId.equals(id);
+  }
+
   @override
   Stream<List<IncidentOverview>> watchIncidents() {
     final i = _db.incidents;
     final e = _db.evidenceItems;
-    final query = _db.select(i).join([
-      leftOuterJoin(e, e.incidentId.equalsExp(i.id)),
-    ])..orderBy([OrderingTerm.desc(i.occurredAtMs)]);
+    final query =
+        _db.select(i).join([leftOuterJoin(e, e.incidentId.equalsExp(i.id))])
+          ..where(_mine(i))
+          ..orderBy([OrderingTerm.desc(i.occurredAtMs)]);
     return query.watch().map((rows) {
       // Map giữ thứ tự thêm = thứ tự sự cố mới nhất trước.
       final byId = <String, IncidentOverview>{};
@@ -363,7 +379,7 @@ class EvidenceRepositoryImpl implements EvidenceRepository {
     final i = _db.incidents;
     final query =
         _db.select(e).join([innerJoin(i, i.id.equalsExp(e.incidentId))])
-          ..where(i.submittedAtMs.isNotNull())
+          ..where(i.submittedAtMs.isNotNull() & _mine(i))
           ..orderBy([OrderingTerm.desc(e.createdAtMs)]);
     return query
         .watch()
@@ -405,6 +421,7 @@ class EvidenceRepositoryImpl implements EvidenceRepository {
         uploaded += r.sizeBytes;
         total += r.sizeBytes;
         byIncident[r.incidentId] = item.copyWith(
+          doneCount: item.doneCount + 1,
           uploadedBytes: item.uploadedBytes + r.sizeBytes,
           totalBytes: item.totalBytes + r.sizeBytes,
         );

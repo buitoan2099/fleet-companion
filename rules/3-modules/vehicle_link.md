@@ -9,8 +9,9 @@ Plugin nối Flutter ↔ native bằng **Pigeon 30.0.4**: Dart gọi xuống (`V
 ```
 pigeons/vehicle_link_api.dart                       ← NGUỒN DUY NHẤT của API
 lib/src/vehicle_link_client.dart                    ← lớp Dart app dùng (gom HostApi + FlutterApi)
-android/src/main/kotlin/com/demo/vehicle_link/      ← VehicleLinkPlugin.kt, source/
-ios/vehicle_link/Sources/vehicle_link/              ← VehicleLinkPlugin.swift, Source/
+lib/src/vehicle_link_error_code.dart                ← mã lỗi (VehicleLinkErrorCode)
+android/src/main/kotlin/com/demo/vehicle_link/      ← VehicleLinkPlugin.kt, ErrorCode.kt, source/, trip/
+ios/vehicle_link/Sources/vehicle_link/              ← VehicleLinkPlugin.swift, ErrorCode.swift, Source/, Trip/, LiveActivity/
 test/                                               ← test client (mocktail) + test channel
 example/                                            ← app chạy riêng plugin
 ```
@@ -40,15 +41,14 @@ Chữ ký Pigeon 30 sinh ra:
 | Báo lỗi về Dart | `throw FlutterError(code, message, details)` | `throw PigeonError(code: , message: , details: )` |
 | Gọi FlutterApi | `suspend` → gọi trong `scope.launch { }` | `@MainActor … async throws` → `Task { @MainActor in try await … }` |
 
-## Mã lỗi (phải khớp `failureFromPlatform` trong app)
+## Mã lỗi
 
-| Code | Khi nào | Failure bên app |
-| --- | --- | --- |
-| `NOT_CONNECTED` | Gọi đọc dữ liệu khi chưa kết nối | `NotConnectedFailure` |
-| `NOT_SUPPORTED` | Nguồn chưa hỗ trợ (BLE) | `NotSupportedFailure` |
-| `PERMISSION_DENIED` | Thiếu quyền native | `PermissionFailure` |
+Danh sách + ý nghĩa: `VehicleLinkErrorCode` (`lib/src/vehicle_link_error_code.dart`) – nguồn chuẩn, bảng tra ở `README.md` của plugin. Native khai báo lại ở `ErrorCode.kt` / `ErrorCode.swift` (Pigeon không sinh hằng chuỗi).
 
-Thêm code mới → thêm luôn nhánh trong `lib/shared/error/failure_mapper.dart` của app.
+- Ném lỗi **luôn qua hằng**: `FlutterError(ErrorCode.GPS_OFF, …)` / `PigeonError(code: ErrorCode.gpsOff, …)`, không gõ chuỗi.
+- Hàm có thể ném mã nào → ghi `Lỗi: …` trong comment của hàm ở file Pigeon và `VehicleLinkClient`.
+- Thêm mã: khai báo ở **cả 3 file** (`test/error_code_test.dart` đỏ nếu lệch hoặc native gõ chuỗi) → dòng trong bảng README → app: cần câu / xử lý riêng thì thêm `Failure` + nhánh `failureFromPlatform` (`lib/shared/error/failure_mapper.dart`) + câu trong `failure_message.dart` + key ARB (vi, en); không cần thì để rơi vào `NativeFailure`.
+- Thêm file `.swift` mới (như `ErrorCode.swift`) → `pod install`.
 
 ## Luồng, vòng đời, coroutine
 

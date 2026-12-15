@@ -7,19 +7,28 @@ import 'package:fleet_companion/modules/trip/domain/entities/trip_summary.dart';
 import 'package:fleet_companion/modules/trip/domain/repositories/trip_history_repository.dart';
 import 'package:fleet_companion/shared/database/app_database.dart';
 import 'package:fleet_companion/shared/error/failure_mapper.dart';
+import 'package:fleet_companion/shared/session/contracts/current_user.dart';
 import 'package:injectable/injectable.dart';
 
 /// Đọc bảng `trips` / `track_points` (do `TripSyncRepositoryImpl` ghi).
 /// Chỉ chuyến `finished` – chuyến đang ghi / gián đoạn còn ghi tiếp được.
+/// Chỉ chuyến của người đang đăng nhập (cùng máy, nhiều tài xế).
 /// Đọc một lần; màn tự đọc lại khi hiện lại.
 @LazySingleton(as: TripHistoryRepository)
 class TripHistoryRepositoryImpl implements TripHistoryRepository {
-  TripHistoryRepositoryImpl(this._db, this._api);
+  TripHistoryRepositoryImpl(this._db, this._api, this._user);
 
   final AppDatabase _db;
   final TripApi _api;
+  final CurrentUser _user;
 
   static const _finished = 'finished';
+
+  /// Chưa đăng nhập → không khớp hàng nào.
+  Expression<bool> _mine($TripRecordsTable t) {
+    final id = _user.id;
+    return id == null ? const Constant(false) : t.ownerId.equals(id);
+  }
 
   @override
   Future<Result<List<TripSummary>>> listTrips({
@@ -31,6 +40,7 @@ class TripHistoryRepositoryImpl implements TripHistoryRepository {
               ..where(
                 (t) =>
                     t.status.equals(_finished) &
+                    _mine(t) &
                     (before == null
                         ? const Constant(true)
                         : t.startedAtMs.isSmallerThanValue(
@@ -55,6 +65,7 @@ class TripHistoryRepositoryImpl implements TripHistoryRepository {
             await (_db.select(_db.tripRecords)..where(
                   (t) =>
                       t.status.equals(_finished) &
+                      _mine(t) &
                       t.startedAtMs.isBiggerOrEqualValue(
                         from.millisecondsSinceEpoch,
                       ),
@@ -68,7 +79,7 @@ class TripHistoryRepositoryImpl implements TripHistoryRepository {
       guardDatabase(() async {
         final row = await (_db.select(
           _db.tripRecords,
-        )..where((t) => t.id.equals(tripId))).getSingleOrNull();
+        )..where((t) => t.id.equals(tripId) & _mine(t))).getSingleOrNull();
         return row?.toSummary();
       });
 

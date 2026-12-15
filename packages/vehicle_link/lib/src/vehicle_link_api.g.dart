@@ -144,6 +144,13 @@ enum TripState {
   interrupted;
 }
 
+enum BluetoothState {
+  on,
+  off,
+  unauthorized,
+  unsupported;
+}
+
 /// Thông tin cố định của xe, đọc một lần sau khi kết nối.
 class VehicleInfo {
   VehicleInfo({
@@ -586,6 +593,71 @@ class TripStatus {
   }
 }
 
+/// Một thiết bị BLE thấy khi quét.
+class BleDevice {
+  BleDevice({
+    required this.id,
+    this.name,
+    required this.rssi,
+    required this.likelyObd,
+  });
+
+  /// Android: địa chỉ MAC. iOS: `CBPeripheral.identifier` (UUID riêng cho app,
+  /// không phải MAC) → "thiết bị đã dùng" lưu theo từng nền tảng.
+  String id;
+
+  String? name;
+
+  /// dBm, càng gần 0 càng gần.
+  int rssi;
+
+  /// Quảng bá service UUID OBD hay gặp, hoặc tên gợi ý (OBD, ELM, V-LINK, iCar).
+  bool likelyObd;
+
+  List<Object?> _toList() {
+    return <Object?>[
+      id,
+      name,
+      rssi,
+      likelyObd,
+    ];
+  }
+
+  Object encode() {
+    return _toList();  }
+
+  static BleDevice decode(Object result) {
+    result as List<Object?>;
+    return BleDevice(
+      id: result[0]! as String,
+      name: result[1] as String?,
+      rssi: result[2]! as int,
+      likelyObd: result[3]! as bool,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! BleDevice || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(id, other.id) && _deepEquals(name, other.name) && _deepEquals(rssi, other.rssi) && _deepEquals(likelyObd, other.likelyObd);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'BleDevice(id: $id, name: $name, rssi: $rssi, likelyObd: $likelyObd)';
+  }
+}
+
 
 class _PigeonCodec extends StandardMessageCodec {
   const _PigeonCodec();
@@ -609,23 +681,29 @@ class _PigeonCodec extends StandardMessageCodec {
     }    else if (value is TripState) {
       buffer.putUint8(133);
       writeValue(buffer, value.index);
-    }    else if (value is VehicleInfo) {
+    }    else if (value is BluetoothState) {
       buffer.putUint8(134);
-      writeValue(buffer, value.encode());
-    }    else if (value is TelemetrySnapshot) {
+      writeValue(buffer, value.index);
+    }    else if (value is VehicleInfo) {
       buffer.putUint8(135);
       writeValue(buffer, value.encode());
-    }    else if (value is LocationPermissionStatus) {
+    }    else if (value is TelemetrySnapshot) {
       buffer.putUint8(136);
       writeValue(buffer, value.encode());
-    }    else if (value is TripConfig) {
+    }    else if (value is LocationPermissionStatus) {
       buffer.putUint8(137);
       writeValue(buffer, value.encode());
-    }    else if (value is TrackPoint) {
+    }    else if (value is TripConfig) {
       buffer.putUint8(138);
       writeValue(buffer, value.encode());
-    }    else if (value is TripStatus) {
+    }    else if (value is TrackPoint) {
       buffer.putUint8(139);
+      writeValue(buffer, value.encode());
+    }    else if (value is TripStatus) {
+      buffer.putUint8(140);
+      writeValue(buffer, value.encode());
+    }    else if (value is BleDevice) {
+      buffer.putUint8(141);
       writeValue(buffer, value.encode());
     } else {
       super.writeValue(buffer, value);
@@ -651,17 +729,22 @@ class _PigeonCodec extends StandardMessageCodec {
         final value = readValue(buffer) as int?;
         return value == null ? null : TripState.values[value];
       case 134:
-        return VehicleInfo.decode(readValue(buffer)!);
+        final value = readValue(buffer) as int?;
+        return value == null ? null : BluetoothState.values[value];
       case 135:
-        return TelemetrySnapshot.decode(readValue(buffer)!);
+        return VehicleInfo.decode(readValue(buffer)!);
       case 136:
-        return LocationPermissionStatus.decode(readValue(buffer)!);
+        return TelemetrySnapshot.decode(readValue(buffer)!);
       case 137:
-        return TripConfig.decode(readValue(buffer)!);
+        return LocationPermissionStatus.decode(readValue(buffer)!);
       case 138:
-        return TrackPoint.decode(readValue(buffer)!);
+        return TripConfig.decode(readValue(buffer)!);
       case 139:
+        return TrackPoint.decode(readValue(buffer)!);
+      case 140:
         return TripStatus.decode(readValue(buffer)!);
+      case 141:
+        return BleDevice.decode(readValue(buffer)!);
       default:
         return super.readValueOfType(type, buffer);
     }
@@ -670,6 +753,9 @@ class _PigeonCodec extends StandardMessageCodec {
 
 const StandardMethodCodec pigeonMethodCodec = StandardMethodCodec(_PigeonCodec());
 
+/// Lỗi trả về là `PlatformException.code`; danh sách + ý nghĩa mã:
+/// `VehicleLinkErrorCode` (lib/src/vehicle_link_error_code.dart). Native ném
+/// bằng hằng `ErrorCode` (Kotlin / Swift), không gõ chuỗi.
 class VehicleLinkHostApi {
   /// Constructor for [VehicleLinkHostApi]. The [binaryMessenger] named argument is
   /// available for dependency injection. If it is left null, the default
@@ -687,14 +773,17 @@ class VehicleLinkHostApi {
   final String pigeonVar_messageChannelSuffix;
 
 
-  Future<void> connect(SourceType source, DrivingScenario scenario) async {
+  /// Lỗi (BLE): 'NOT_SUPPORTED' (máy không có BLE), 'BLUETOOTH_OFF',
+  /// 'PERMISSION_DENIED' (message 'bluetooth'), 'CONNECT_FAILED',
+  /// 'DEVICE_INCOMPATIBLE', 'VEHICLE_NOT_RESPONDING'.
+  Future<void> connect(SourceType source, DrivingScenario scenario, String? deviceId) async {
     final pigeonVar_channelName = 'dev.flutter.pigeon.vehicle_link.VehicleLinkHostApi.connect$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
       binaryMessenger: pigeonVar_binaryMessenger,
     );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[source, scenario]);
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[source, scenario, deviceId]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(
         pigeonVar_replyList,
@@ -739,7 +828,7 @@ class VehicleLinkHostApi {
     return pigeonVar_replyValue! as bool;
   }
 
-  ///lay thong tin phuong tien. Loi 'NOT_CONNECTED' neu chua ket noi
+  /// Thông tin cố định của xe. Lỗi: 'NOT_CONNECTED' nếu chưa kết nối.
   Future<VehicleInfo> getVehicleInfo() async {
     final pigeonVar_channelName = 'dev.flutter.pigeon.vehicle_link.VehicleLinkHostApi.getVehicleInfo$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
@@ -758,7 +847,7 @@ class VehicleLinkHostApi {
     return pigeonVar_replyValue! as VehicleInfo;
   }
 
-  ///doc so lieu
+  /// Đọc số liệu một lần. Lỗi: 'NOT_CONNECTED' nếu chưa kết nối.
   Future<TelemetrySnapshot> readTelemetry() async {
     final pigeonVar_channelName = 'dev.flutter.pigeon.vehicle_link.VehicleLinkHostApi.readTelemetry$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
@@ -813,6 +902,7 @@ class VehicleLinkHostApi {
     return pigeonVar_replyValue! as LocationPermissionStatus;
   }
 
+  /// Lỗi (Android): 'NO_ACTIVITY', 'REQUEST_IN_PROGRESS'.
   Future<LocationPermissionStatus> requestLocationPermission(bool background) async {
     final pigeonVar_channelName = 'dev.flutter.pigeon.vehicle_link.VehicleLinkHostApi.requestLocationPermission$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
@@ -869,6 +959,7 @@ class VehicleLinkHostApi {
   }
 
   /// Hiện hộp thoại hệ thống nếu còn hỏi được; không thì trả trạng thái hiện tại.
+  /// Lỗi (Android): 'NO_ACTIVITY', 'REQUEST_IN_PROGRESS'.
   Future<NotificationAccess> requestNotificationPermission() async {
     final pigeonVar_channelName = 'dev.flutter.pigeon.vehicle_link.VehicleLinkHostApi.requestNotificationPermission$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
@@ -887,7 +978,8 @@ class VehicleLinkHostApi {
     return pigeonVar_replyValue! as NotificationAccess;
   }
 
-  /// Lỗi: 'PERMISSION_DENIED' (chưa có whenInUse), 'GPS_OFF', 'TRIP_ACTIVE'.
+  /// Lỗi: 'PERMISSION_DENIED' (chưa có whenInUse), 'GPS_OFF', 'TRIP_ACTIVE',
+  /// 'START_FAILED'.
   Future<String> startTrip(TripConfig config) async {
     final pigeonVar_channelName = 'dev.flutter.pigeon.vehicle_link.VehicleLinkHostApi.startTrip$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
@@ -1020,8 +1112,8 @@ class VehicleLinkHostApi {
   }
 
   /// `true` một lần sau khi người dùng bấm thông báo chuyến đi (đang ghi /
-  /// gián đoạn) để mở app; đọc xong thì xoá. App gọi khi khởi động và mỗi lần
-  /// quay lại từ nền. iOS luôn `false` (không có thông báo chuyến đi).
+  /// gián đoạn; iOS cả Live Activity) để mở app; đọc xong thì xoá. App gọi
+  /// khi khởi động và mỗi lần quay lại từ nền.
   Future<bool> consumeOpenTripRequest() async {
     final pigeonVar_channelName = 'dev.flutter.pigeon.vehicle_link.VehicleLinkHostApi.consumeOpenTripRequest$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
@@ -1039,12 +1131,92 @@ class VehicleLinkHostApi {
     ;
     return pigeonVar_replyValue! as bool;
   }
+
+  /// @async: iOS chỉ biết trạng thái thật sau callback
+  /// `centralManagerDidUpdateState` đầu tiên.
+  Future<BluetoothState> bluetoothState() async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.vehicle_link.VehicleLinkHostApi.bluetoothState$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
+    return pigeonVar_replyValue! as BluetoothState;
+  }
+
+  /// Quyền quét + kết nối: Android 12+ SCAN/CONNECT, ≤ 11 vị trí; iOS hỏi khi
+  /// tạo CBCentralManager lần đầu. `true` = đã đủ quyền.
+  /// Lỗi (Android): 'NO_ACTIVITY', 'REQUEST_IN_PROGRESS'.
+  Future<bool> requestBluetoothPermission() async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.vehicle_link.VehicleLinkHostApi.requestBluetoothPermission$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
+    return pigeonVar_replyValue! as bool;
+  }
+
+  /// Quét [timeoutMs] rồi tự dừng; kết quả qua `streamBleDevices`. Gọi lại khi
+  /// đang quét → quét lại từ đầu. @async: iOS phải chờ biết trạng thái
+  /// Bluetooth trước khi quét.
+  /// Lỗi: 'BLUETOOTH_OFF', 'PERMISSION_DENIED' (message 'bluetooth'),
+  /// 'NOT_SUPPORTED' (máy không có BLE).
+  Future<void> startBleScan(int timeoutMs) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.vehicle_link.VehicleLinkHostApi.startBleScan$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[timeoutMs]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
+  }
+
+  Future<void> stopBleScan() async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.vehicle_link.VehicleLinkHostApi.stopBleScan$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
+  }
 }
 
 abstract class VehicleLinkFlutterApi {
   static const MessageCodec<Object?> pigeonChannelCodec = _PigeonCodec();
 
-  ///Bao trang thai ket noi thay doi
+  /// Báo trạng thái kết nối thay đổi.
   void onConnectionChanged(bool connected, String? reason);
 
   void onTripStatusChanged(TripStatus? status);
@@ -1132,6 +1304,26 @@ Stream<TrackPoint> streamTrackPoints( {String instanceName = ''}) {
       EventChannel('dev.flutter.pigeon.vehicle_link.VehicleLinkEventApi.streamTrackPoints$instanceName', pigeonMethodCodec);
   return streamTrackPointsChannel.receiveBroadcastStream().map((dynamic event) {
     return event as TrackPoint;
+  });
+}
+    
+/// Cả danh sách mỗi lần đổi (≤ 1 lần / giây) – không phát từng thiết bị lẻ.
+/// Xếp: bộ đọc OBD trước, rồi RSSI mạnh trước.
+///
+/// Returns a broadcast [Stream] of events from the `streamBleDevices` event channel.
+///
+/// Each call to this method creates a new [EventChannel], so it should
+/// not be called multiple times for the same `instanceName`. To deliver
+/// events to multiple listeners, call this method once and listen to the
+/// returned broadcast stream multiple times instead.
+Stream<List> streamBleDevices( {String instanceName = ''}) {
+  if (instanceName.isNotEmpty) {
+    instanceName = '.$instanceName';
+  }
+  final EventChannel streamBleDevicesChannel =
+      EventChannel('dev.flutter.pigeon.vehicle_link.VehicleLinkEventApi.streamBleDevices$instanceName', pigeonMethodCodec);
+  return streamBleDevicesChannel.receiveBroadcastStream().map((dynamic event) {
+    return event as List;
   });
 }
     

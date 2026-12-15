@@ -63,7 +63,7 @@ void main() {
     tester,
     UploadIndicatorActive(
       summary,
-      incidents: summary.incidents,
+      incidents: [for (final i in summary.incidents) UploadRow(i)],
       progress: summary.progress,
     ),
   );
@@ -115,6 +115,9 @@ void main() {
     totalBytes: 10,
   );
 
+  UploadRow done(IncidentUpload i, {int deleted = 0}) =>
+      UploadRow(i, status: UploadRowStatus.uploaded, deletedCount: deleted);
+
   testWidgets('1 sự cố → bấm mở thẳng màn Ghi nhận sự cố', (tester) async {
     await pump(
       tester,
@@ -159,7 +162,7 @@ void main() {
   testWidgets('tải xong (1 sự cố) → vẫn mở sheet; chọn → mở sự cố, không ẩn', (
     tester,
   ) async {
-    await pumpState(tester, UploadIndicatorDone([inc('inc-3')]));
+    await pumpState(tester, UploadIndicatorDone([done(inc('inc-3'))]));
 
     expect(
       find.bySemanticsLabel('Evidence uploaded – tap to view'),
@@ -176,10 +179,62 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('incident inc-3'), findsOneWidget);
     verifyNever(() => cubit.hide());
+    // Dòng đã xong được chạm → bỏ khỏi danh sách.
+    verify(() => cubit.dismiss('inc-3')).called(1);
+  });
+
+  testWidgets(
+    'sheet "xong": dòng bị xoá / xoá bớt file báo rõ; chạm dòng bị xoá chỉ bỏ dòng',
+    (tester) async {
+      await pumpState(
+        tester,
+        UploadIndicatorDone([
+          UploadRow(inc('b'), status: UploadRowStatus.removed, deletedCount: 1),
+          done(inc('a'), deleted: 2),
+        ]),
+      );
+
+      await tester.tap(find.byType(UploadIndicator));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('Files deleted – nothing uploaded'), findsOneWidget);
+      expect(find.text('Uploaded · 2 deleted while uploading'), findsOneWidget);
+
+      await tester.tap(find.text('Files deleted – nothing uploaded'));
+      await tester.pump();
+      verify(() => cubit.dismiss('b')).called(1);
+      // Không mở sự cố, sheet vẫn mở.
+      expect(find.text('Evidence uploaded'), findsOneWidget);
+    },
+  );
+
+  testWidgets('đang tải: chạm dòng còn đang tải → mở, không bỏ dòng', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      UploadSummary(
+        activeCount: 2,
+        totalBytes: 20,
+        latestIncidentId: 'b',
+        incidents: [inc('b'), inc('a')],
+      ),
+    );
+    await tester.tap(find.byType(UploadIndicator));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.byType(ListItemCard).first);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('incident b'), findsOneWidget);
+    verifyNever(() => cubit.dismiss(any()));
   });
 
   testWidgets('sheet "xong" có nút Ẩn → gọi hide', (tester) async {
-    await pumpState(tester, UploadIndicatorDone([inc('b'), inc('a')]));
+    await pumpState(
+      tester,
+      UploadIndicatorDone([done(inc('b')), done(inc('a'))]),
+    );
 
     await tester.tap(find.byType(UploadIndicator));
     await tester.pump();

@@ -13,6 +13,9 @@ public class VehicleLinkPlugin: NSObject, FlutterPlugin, FlutterSceneLifeCycleDe
     private var telemetryChannel: StreamTelemetryEventChannel?
     private let trackPointHandler = TrackPointStreamHandler()
     private var trackPointChannel: StreamTrackPointsEventChannel?
+    private let bleDevicesHandler = BleDevicesStreamHandler()
+    private var bleDevicesChannel: StreamBleDevicesEventChannel?
+    private lazy var bleScanner = BleScanner { [weak self] in self?.bleDevicesHandler.send($0) }
 
     init(flutterApi: VehicleLinkFlutterApi) {
         self.flutterApi = flutterApi
@@ -32,6 +35,8 @@ public class VehicleLinkPlugin: NSObject, FlutterPlugin, FlutterSceneLifeCycleDe
             with: messenger, streamHandler: handler)
         instance.trackPointChannel = StreamTrackPointsStreamHandler.register(
             with: messenger, streamHandler: instance.trackPointHandler)
+        instance.bleDevicesChannel = StreamBleDevicesStreamHandler.register(
+            with: messenger, streamHandler: instance.bleDevicesHandler)
         TripRecorder.shared.listener = instance
         // Bấm thông báo chuyến đi (UNUserNotificationCenter, AppDelegate chuyển tiếp)
         // và mở URL từ Live Activity (scene) → TripOpenRequest.
@@ -80,33 +85,67 @@ public class VehicleLinkPlugin: NSObject, FlutterPlugin, FlutterSceneLifeCycleDe
         telemetryChannel = nil
         telemetryHandler?.stop()
         telemetryHandler = nil
-        source?.disconnect()
-        source = nil
+        releaseSource()
         // KHÔNG dừng chuyến: CLLocationManager vẫn ghi vào journal.
         trackPointChannel?.setStreamHandler(nil)
         trackPointChannel = nil
+        bleScanner.stop()
+        bleDevicesChannel?.setStreamHandler(nil)
+        bleDevicesChannel = nil
         if TripRecorder.shared.listener === self { TripRecorder.shared.listener = nil }
     }
 
-    func connect(source: SourceType, scenario: DrivingScenario) async throws {
-        if source == SourceType.ble {
-            throw PigeonError(code: "NOT_SUPPORTED", message: "BLE chưa hỗ trợ", details: nil)
+    func connect(source: SourceType, scenario: DrivingScenario, deviceId: String?) async throws {
+        try await connectOnMain(source: source, scenario: scenario, deviceId: deviceId)
+    }
+
+    @MainActor
+    private func connectOnMain(source: SourceType, scenario: DrivingScenario, deviceId: String?)
+        async throws
+    {
+        telemetryHandler?.stop()
+        releaseSource()
+        let s: VehicleSource
+        switch source {
+        case .simulator:
+            try await Task.sleep(nanoseconds: 600_000_000)
+            s = SimulatorSource()
+        case .ble:
+            s = try await makeBleSource(deviceId: deviceId)
         }
-        try await Task.sleep(nanoseconds: 600_000_000)
-        self.source?.disconnect()
-        let sim = SimulatorSource()
-        sim.connect(scenario: scenario)
-        self.source = sim
+        // Nguồn tự đổi trạng thái sau khi đã nối (BLE rớt / tự nối lại).
+        s.onConnectionChanged = { [weak self] connected, reason in
+            self?.notifyConnection(connected: connected, reason: reason)
+            if connected { self?.telemetryHandler?.start() }  // vòng đẩy đã tự dừng khi mất kết nối
+        }
+        try await s.connect(scenario: scenario)  // lỗi từng lớp ném PigeonError riêng
+        self.source = s
         notifyConnection(connected: true, reason: nil)
-        await MainActor.run {
-            telemetryHandler?.start()
+        telemetryHandler?.start()
+    }
+
+    /// Kiểm Bluetooth / quyền / id rồi tạo nguồn – chưa kết nối.
+    @MainActor
+    private func makeBleSource(deviceId: String?) async throws -> BleSource {
+        try await requireBluetoothOn()
+        guard let deviceId, let p = BleCentral.shared.peripheral(id: deviceId) else {
+            throw PigeonError(
+                code: ErrorCode.connectFailed, message: "Không tìm thấy thiết bị", details: deviceId)
         }
+        bleScanner.stop()  // đang quét làm kết nối chậm
+        return BleSource(peripheral: p)
+    }
+
+    /// Gỡ callback trước khi ngắt: nguồn cũ không được báo trạng thái nữa.
+    private func releaseSource() {
+        source?.onConnectionChanged = nil
+        source?.disconnect()
+        source = nil
     }
 
     func disconnect() throws {
         telemetryHandler?.stop()
-        source?.disconnect()
-        source = nil
+        releaseSource()
         notifyConnection(connected: false, reason: "user")
     }
 
@@ -170,6 +209,39 @@ public class VehicleLinkPlugin: NSObject, FlutterPlugin, FlutterSceneLifeCycleDe
         }
     }
 
+    // MARK: - Bluetooth
+
+    func bluetoothState() async throws -> BluetoothState {
+        await BleCentral.shared.bluetoothState()
+    }
+
+    func requestBluetoothPermission() async throws -> Bool {
+        await BleCentral.shared.requestPermission()
+    }
+
+    func startBleScan(timeoutMs: Int64) async throws {
+        // Quét khi manager chưa .poweredOn → iOS bỏ qua (chỉ log "API MISUSE") → kiểm trước.
+        try await requireBluetoothOn()
+        await MainActor.run { bleScanner.start(timeout: TimeInterval(timeoutMs) / 1000) }
+    }
+
+    private func requireBluetoothOn() async throws {
+        switch await BleCentral.shared.bluetoothState() {
+        case .on:
+            break
+        case .off:
+            throw PigeonError(code: ErrorCode.bluetoothOff, message: "Bluetooth đang tắt", details: nil)
+        case .unauthorized:
+            throw PigeonError(code: ErrorCode.permissionDenied, message: "bluetooth", details: nil)
+        case .unsupported:
+            throw PigeonError(code: ErrorCode.notSupported, message: "Máy không có BLE", details: nil)
+        }
+    }
+
+    func stopBleScan() throws {
+        bleScanner.stop()
+    }
+
     func openAppSettings() throws {
         guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
         UIApplication.shared.open(url)
@@ -219,13 +291,13 @@ public class VehicleLinkPlugin: NSObject, FlutterPlugin, FlutterSceneLifeCycleDe
     func deleteTripJournal(tripId: String) async throws {
         let deleted = try await MainActor.run { try TripRecorder.shared.deleteJournal(tripId: tripId) }
         if !deleted {
-            throw PigeonError(code: "TRIP_ACTIVE", message: "Chuyến chưa kết thúc, không xoá journal", details: nil)
+            throw PigeonError(code: ErrorCode.tripActive, message: "Chuyến chưa kết thúc, không xoá journal", details: nil)
         }
     }
 
     private func requireSource() throws -> VehicleSource {
         guard let s = source, s.isConnected else {
-            throw PigeonError(code: "NOT_CONNECTED", message: "Chưa kết nối xe", details: nil)
+            throw PigeonError(code: ErrorCode.notConnected, message: "Chưa kết nối xe", details: nil)
         }
         return s
     }

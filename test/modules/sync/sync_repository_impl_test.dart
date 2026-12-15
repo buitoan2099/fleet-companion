@@ -388,4 +388,54 @@ void main() {
     expect(sync.backoff(4), const Duration(seconds: 16));
     expect(sync.backoff(30), const Duration(minutes: 5));
   });
+
+  group('chủ dữ liệu', () {
+    test('claimUnowned nhận cả chuyến và sự cố, trả tổng', () async {
+      when(() => trips.claimUnowned('u1')).thenAnswer((_) async => const Ok(2));
+      when(() => evidence.claimUnowned('u1'))
+          .thenAnswer((_) async => const Ok(1));
+
+      expect((await sync.claimUnowned('u1')).valueOrNull, 3);
+    });
+
+    test('claimUnowned: chuyến lỗi → Err, không nhận sự cố', () async {
+      when(() => trips.claimUnowned('u1'))
+          .thenAnswer((_) async => const Err(StorageFailure()));
+
+      expect(
+        (await sync.claimUnowned('u1')).failureOrNull,
+        isA<StorageFailure>(),
+      );
+      verifyNever(() => evidence.claimUnowned(any()));
+    });
+
+    test('pendingByOwner gộp hai nguồn theo chủ', () async {
+      when(() => trips.pendingCountByOwner())
+          .thenAnswer((_) async => const Ok({'u1': 2, 'u2': 1}));
+      when(() => evidence.pendingCountByOwner())
+          .thenAnswer((_) async => const Ok({'u2': 3, 'u3': 1}));
+
+      final owners = (await sync.pendingByOwner()).valueOrNull!;
+      expect(
+        owners,
+        unorderedEquals(const [
+          PendingOwner(ownerId: 'u1', trips: 2),
+          PendingOwner(ownerId: 'u2', trips: 1, incidents: 3),
+          PendingOwner(ownerId: 'u3', incidents: 1),
+        ]),
+      );
+      expect(owners.firstWhere((o) => o.ownerId == 'u2').total, 4);
+    });
+
+    test('discardOwner xoá cả hai nguồn của chủ đó', () async {
+      when(() => trips.discardPending('u2'))
+          .thenAnswer((_) async => const Ok(1));
+      when(() => evidence.discardPending('u2'))
+          .thenAnswer((_) async => const Ok(2));
+
+      expect(await sync.discardOwner('u2'), const Ok(unit));
+      verify(() => trips.discardPending('u2')).called(1);
+      verify(() => evidence.discardPending('u2')).called(1);
+    });
+  });
 }

@@ -24,15 +24,13 @@ class UploadsClient {
   static int _offset(Response<void> res) =>
       int.parse(res.headers.value('upload-offset') ?? '0');
 
-  /// Body là Stream (Dio mã hoá List<[int]> thành JSON nếu truyền thẳng).
   Future<int> patch(String uploadId, int offset, Uint8List bytes) async {
     final res = await _dio.patch<void>(
       '/uploads/$uploadId',
-      data: Stream.value(bytes),
+      data: bytes,
       options: Options(
         headers: {
           'Upload-Offset': offset,
-          Headers.contentLengthHeader: bytes.length,
           Headers.contentTypeHeader: 'application/offset+octet-stream',
         },
         sendTimeout: const Duration(seconds: 60),

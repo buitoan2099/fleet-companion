@@ -10,6 +10,7 @@ import 'package:fleet_companion/modules/trip/domain/repositories/trip_repository
 import 'package:fleet_companion/modules/trip/domain/repositories/trip_sync_repository.dart';
 import 'package:fleet_companion/shared/database/app_database.dart';
 import 'package:fleet_companion/shared/error/failure_mapper.dart';
+import 'package:fleet_companion/shared/session/contracts/current_user.dart';
 import 'package:flutter/foundation.dart';
 import 'package:injectable/injectable.dart';
 import 'package:vehicle_link/vehicle_link.dart' as link;
@@ -23,6 +24,10 @@ import 'package:vehicle_link/vehicle_link.dart' as link;
 /// - **Gửi**: thông tin chuyến trước (server cần có chuyến), rồi lô điểm
 ///   `seq > syncedSeq`; server trả `ackSeq` → `syncedSeq = ackSeq`.
 ///
+/// Mỗi chuyến có chủ (`ownerId`, người đăng nhập lúc tạo hàng): chỉ gửi chuyến
+/// của người đang đăng nhập – token của người này không được ghi dữ liệu của
+/// người khác lên server.
+///
 /// Mọi việc nhập chạy tuần tự trong một hàng ([_enqueue]) để trạng thái chuyến
 /// và lần nhập định kỳ không chen nhau.
 @LazySingleton(as: TripSyncRepository)
@@ -32,14 +37,16 @@ class TripSyncRepositoryImpl implements TripSyncRepository {
     TripRepository trips,
     link.VehicleLinkClient client,
     TripApi api,
-  ) : this.withOptions(db, trips, client, api);
+    CurrentUser user,
+  ) : this.withOptions(db, trips, client, api, user);
 
   @visibleForTesting
   TripSyncRepositoryImpl.withOptions(
     this._db,
     this._trips,
     this._client,
-    this._api, {
+    this._api,
+    this._user, {
     DateTime Function()? now,
     this.importEvery = const Duration(seconds: 30),
     this.batchSize = 500,
@@ -55,6 +62,7 @@ class TripSyncRepositoryImpl implements TripSyncRepository {
   final TripRepository _trips;
   final link.VehicleLinkClient _client;
   final TripApi _api;
+  final CurrentUser _user;
   final DateTime Function() _now;
 
   /// Chu kỳ nhập khi đang ghi: chuyến dài lên server dần, journal không phình.
@@ -94,6 +102,13 @@ class TripSyncRepositoryImpl implements TripSyncRepository {
         debugPrint('TripSync: $failure');
       }
     });
+  }
+
+  /// Như [_enqueue] nhưng trả kết quả cho người gọi (việc người dùng bấm).
+  Future<Result<T>> _run<T>(Future<T> Function() task) {
+    final done = Completer<Result<T>>();
+    _queue = _queue.then((_) async => done.complete(await guardDatabase(task)));
+    return done.future;
   }
 
   /// Chờ hết việc đang xếp hàng (test).
@@ -266,6 +281,8 @@ class TripSyncRepositoryImpl implements TripSyncRepository {
     }
   }
 
+  /// Chủ = người đang đăng nhập. Mở app chưa khôi phục phiên (journal sót
+  /// nhập ở [_reconcile]) → `null`, người đăng nhập kế tiếp nhận.
   Future<void> _ensureTrip(String id, DateTime startedAt) => _db
       .into(_db.tripRecords)
       .insert(
@@ -273,6 +290,7 @@ class TripSyncRepositoryImpl implements TripSyncRepository {
           id: id,
           startedAtMs: startedAt.millisecondsSinceEpoch,
           status: 'recording',
+          ownerId: Value(_user.id),
         ),
         mode: InsertMode.insertOrIgnore,
       );
@@ -349,15 +367,17 @@ class TripSyncRepositoryImpl implements TripSyncRepository {
   // Gửi server
   // ---------------------------------------------------------------------------
 
+  Expression<bool> _pending($TripRecordsTable t) =>
+      t.metaVersion.isBiggerThan(t.syncedMetaVersion) |
+      t.lastSeq.isBiggerThan(t.syncedSeq);
+
   @override
   Future<Result<List<String>>> pendingUploads() => guardDatabase(() async {
-    final rows =
-        await (_db.select(_db.tripRecords)..where(
-              (t) =>
-                  t.metaVersion.isBiggerThan(t.syncedMetaVersion) |
-                  t.lastSeq.isBiggerThan(t.syncedSeq),
-            ))
-            .get();
+    final owner = _user.id;
+    if (owner == null) return const <String>[];
+    final rows = await (_db.select(
+      _db.tripRecords,
+    )..where((t) => _pending(t) & t.ownerId.equals(owner))).get();
     return [for (final r in rows) r.id];
   });
 
@@ -366,7 +386,10 @@ class TripSyncRepositoryImpl implements TripSyncRepository {
     final read = await guardDatabase(() => _row(tripId));
     if (read case Err(:final failure)) return Err(failure);
     final row = read.valueOrNull;
-    if (row == null) return const Ok(false);
+    // Đổi tài khoản giữa vòng gửi → không gửi chuyến của người khác.
+    if (row == null || row.ownerId == null || row.ownerId != _user.id) {
+      return const Ok(false);
+    }
     if (row.metaVersion > row.syncedMetaVersion) return await _uploadMeta(row);
     if (row.lastSeq > row.syncedSeq) return await _uploadPoints(row);
     return const Ok(false);
@@ -442,6 +465,66 @@ class TripSyncRepositoryImpl implements TripSyncRepository {
         });
     }
   }
+
+  // ---------------------------------------------------------------------------
+  // Chủ dữ liệu
+  // ---------------------------------------------------------------------------
+
+  @override
+  Future<Result<int>> claimUnowned(String userId) => guardDatabase(() async {
+    final claimed =
+        await (_db.update(_db.tripRecords)..where((t) => t.ownerId.isNull()))
+            .write(TripRecordsCompanion(ownerId: Value(userId)));
+    if (claimed > 0) _changes.add(null);
+    return claimed;
+  });
+
+  @override
+  Future<Result<Map<String, int>>> pendingCountByOwner() =>
+      guardDatabase(() async {
+        final count = _db.tripRecords.id.count();
+        final owner = _db.tripRecords.ownerId;
+        final rows =
+            await (_db.selectOnly(_db.tripRecords)
+                  ..addColumns([owner, count])
+                  ..where(_pending(_db.tripRecords) & owner.isNotNull())
+                  ..groupBy([owner]))
+                .get();
+        return {for (final r in rows) r.read(owner)!: r.read(count)!};
+      });
+
+  /// Chạy trong hàng nhập ([_run]) để không xoá giữa lúc đang nhập điểm.
+  /// Chuyến đang ghi / gián đoạn trên máy ([_activeId]) không xoá: journal
+  /// native còn ghi tiếp, xoá hàng thì lần nhập sau tạo lại.
+  @override
+  Future<Result<int>> discardPending(String ownerId) => _run(() async {
+    final rows = await (_db.select(
+      _db.tripRecords,
+    )..where((t) => _pending(t) & t.ownerId.equals(ownerId))).get();
+    var removed = 0;
+    for (final row in rows) {
+      if (row.id == _activeId) continue;
+      if (!row.journalDeleted) {
+        // Không xoá được journal → giữ hàng: xoá hàng mà còn journal thì lần
+        // mở app sau [_reconcile] nhập lại thành chuyến không chủ.
+        final deleted = await guardNative(
+          () => _client.deleteTripJournal(row.id),
+        );
+        if (deleted.isErr) continue;
+      }
+      await _db.transaction(() async {
+        await (_db.delete(
+          _db.tripPoints,
+        )..where((p) => p.tripId.equals(row.id))).go();
+        await (_db.delete(
+          _db.tripRecords,
+        )..where((t) => t.id.equals(row.id))).go();
+      });
+      removed++;
+    }
+    if (removed > 0) _changes.add(null);
+    return removed;
+  });
 
   Future<bool> _hasWork(String id) async {
     final row = await _row(id);

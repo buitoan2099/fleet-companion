@@ -16,9 +16,9 @@ import 'package:flutter/material.dart';
 /// (đọc phiên) chạy ở màn splash (`SplashCubit`).
 Future<void> bootstrap(AppConfig config) async {
   WidgetsFlutterBinding.ensureInitialized();
+
   await configureDependencies(config);
-  // Dọn file bằng chứng mồ côi (app chết giữa lúc copy) – phải trước khi UI
-  // thêm được file mới. Nhanh: chỉ liệt kê thư mục bằng chứng.
+  // Dọn file bằng chứng mồ côi (app chết giữa lúc copy)
   await getIt<EvidenceRepository>().cleanUpFiles();
   // Đăng xuất / phiên hết hạn → ngắt xe (người khác có thể dùng máy) và tắt
   // loading còn treo của request cũ (vé cũ kết thúc muộn bị bỏ qua).
@@ -29,13 +29,14 @@ Future<void> bootstrap(AppConfig config) async {
         getIt<LoadingController>().reset();
         unawaited(getIt<VehicleRepository>().disconnect());
       });
-  // Đồng bộ offline: nghe mạng + dữ liệu mới. Vừa đăng nhập → chạy ngay (lượt
-  // trước có thể đang chờ thử lại vì 401).
+  // Đồng bộ offline: nghe mạng + dữ liệu mới. Vừa đăng nhập → nhận dữ liệu
+  // chưa có chủ rồi chạy ngay (lượt trước có thể đang chờ thử lại vì 401).
   final sync = getIt<SyncRepository>()..start();
-  getIt<AuthRepository>()
-      .watchSession()
-      .where((s) => s is AuthSignedIn)
-      .listen((_) => unawaited(sync.syncNow(force: true)));
+  getIt<AuthRepository>().watchSession().listen((s) async {
+    if (s is! AuthSignedIn) return;
+    await sync.claimUnowned(s.user.id);
+    await sync.syncNow(force: true);
+  });
   // Cảnh báo từ telemetry: nghe suốt lúc app sống (mọi tab, cả khi màn
   // Cảnh báo chưa mở) để badge và toast có ngay.
   getIt<AlertMonitor>().start();

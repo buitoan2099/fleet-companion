@@ -1,5 +1,6 @@
 import 'package:fleet_companion/core/result/result.dart';
 import 'package:fleet_companion/modules/auth/domain/entities/auth_session.dart';
+import 'package:fleet_companion/modules/auth/domain/entities/auth_user.dart';
 import 'package:fleet_companion/modules/auth/domain/entities/biometric_kind.dart';
 
 /// Đăng nhập, giữ phiên, sinh trắc học. Lỗi trả về [Err], không ném exception.
@@ -20,6 +21,10 @@ abstract interface class AuthRepository {
   /// Chỉ dùng khi [session] là `locked`. Người dùng huỷ → `Err(CancelledFailure())`.
   /// [reason] là câu hiện trên hộp thoại của hệ điều hành (đã dịch).
   Future<Result<Unit>> unlockWithBiometrics({required String reason});
+
+  /// Tài khoản từng đăng nhập trên máy có [id] (SĐT, tên), `null` nếu không
+  /// biết – dùng khi hỏi về dữ liệu chưa gửi của tài khoản khác.
+  AuthUser? knownUser(String id);
 
   /// Loại sinh trắc học máy dùng được, `null` nếu không có.
   Future<BiometricKind?> availableBiometric();

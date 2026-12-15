@@ -22,6 +22,10 @@ class Incidents extends Table {
   IntColumn get metaVersion => integer().withDefault(const Constant(1))();
   IntColumn get syncedMetaVersion => integer().withDefault(const Constant(0))();
 
+  /// Id người tạo sự cố; bằng chứng thuộc chủ của sự cố (không có cột riêng).
+  /// `null`: hàng có từ trước khi có cột này → người đăng nhập kế tiếp nhận.
+  TextColumn get ownerId => text().nullable()();
+
   @override
   Set<Column> get primaryKey => {id};
 }

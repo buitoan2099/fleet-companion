@@ -330,9 +330,21 @@ void main() {
     );
     late StreamController<UploadSummary> summaries;
 
+    /// File còn trên máy theo sự cố khi nó rời khỏi tổng; mặc định 1 file
+    /// (= tải xong).
+    late Map<String, int> remaining;
+
     setUp(() {
       summaries = StreamController();
+      remaining = {};
       when(() => evidence.watchSummary()).thenAnswer((_) => summaries.stream);
+      when(() => evidence.watchEvidence(any())).thenAnswer((inv) {
+        final id = inv.positionalArguments.first as String;
+        return Stream.value([
+          for (var k = 0; k < (remaining[id] ?? 1); k++)
+            _file('$id-$k', EvidenceState.verified),
+        ]);
+      });
     });
     tearDown(() => summaries.close());
 
@@ -353,9 +365,15 @@ void main() {
         isA<UploadIndicatorActive>(),
         // b xong trước vẫn giữ chỗ trong sheet (đã xong), không biến mất.
         isA<UploadIndicatorActive>().having(
-          (s) => [for (final i in s.incidents) (i.incidentId, i.activeCount)],
+          (s) => [
+            for (final i in s.incidents)
+              (i.incidentId, i.upload.activeCount, i.status),
+          ],
           'incidents',
-          [('b', 0), ('a', 1)],
+          [
+            ('b', 0, UploadRowStatus.uploaded),
+            ('a', 1, UploadRowStatus.inProgress),
+          ],
         ),
         isA<UploadIndicatorDone>().having(
           (s) => s.incidents.map((i) => i.incidentId),
@@ -435,6 +453,132 @@ void main() {
           'incidents',
           ['b', 'a'],
         ),
+      ],
+    );
+
+    blocTest<UploadIndicatorCubit, UploadIndicatorState>(
+      'xoá hết file của một sự cố giữa lúc tải → dòng "đã xoá", không tính %',
+      build: () => UploadIndicatorCubit(evidence),
+      act: (_) async {
+        remaining['b'] = 0;
+        IncidentUpload bytes(String id, int up, int total) =>
+            inc(id).copyWith(uploadedBytes: up, totalBytes: total);
+        summaries
+          ..add(uploading([bytes('b', 50, 100), bytes('a', 10, 100)]))
+          ..add(uploading([bytes('a', 10, 100)]))
+          ..add(const UploadSummary());
+        await pumpEventQueue();
+      },
+      expect: () => [
+        isA<UploadIndicatorActive>(),
+        isA<UploadIndicatorActive>()
+            .having(
+              (s) => [for (final i in s.incidents) (i.incidentId, i.status)],
+              'incidents',
+              [
+                ('b', UploadRowStatus.removed),
+                ('a', UploadRowStatus.inProgress),
+              ],
+            )
+            .having((s) => s.progress, 'chỉ tính a', 0.1),
+        isA<UploadIndicatorDone>().having(
+          (s) => [for (final i in s.incidents) (i.incidentId, i.status)],
+          'incidents',
+          [('b', UploadRowStatus.removed), ('a', UploadRowStatus.uploaded)],
+        ),
+      ],
+    );
+
+    blocTest<UploadIndicatorCubit, UploadIndicatorState>(
+      'xoá 1 trong 2 file rồi file kia tải xong → "xong" kèm số file đã xoá',
+      build: () => UploadIndicatorCubit(evidence),
+      act: (_) async {
+        summaries
+          ..add(uploading([inc('a', active: 2)]))
+          ..add(uploading([inc('a')])) // một file bị xoá: 2 → 1
+          ..add(const UploadSummary());
+        await pumpEventQueue();
+      },
+      expect: () => [
+        isA<UploadIndicatorActive>(),
+        isA<UploadIndicatorActive>().having(
+          (s) => s.incidents.single.deletedCount,
+          'deleted',
+          1,
+        ),
+        isA<UploadIndicatorDone>().having(
+          (s) => (s.incidents.single.status, s.incidents.single.deletedCount),
+          'a',
+          (UploadRowStatus.uploaded, 1),
+        ),
+      ],
+    );
+
+    blocTest<UploadIndicatorCubit, UploadIndicatorState>(
+      'file tải xong giữa đợt (sang doneCount) không bị tính là xoá',
+      build: () => UploadIndicatorCubit(evidence),
+      act: (_) async {
+        remaining['a'] = 2; // cả hai file đã tải xong, còn trên máy
+        summaries
+          ..add(uploading([inc('a', active: 2)]))
+          ..add(uploading([inc('a').copyWith(doneCount: 1)]))
+          ..add(const UploadSummary());
+        await pumpEventQueue();
+      },
+      skip: 2,
+      expect: () => [
+        isA<UploadIndicatorDone>().having(
+          (s) => s.incidents.single.deletedCount,
+          'deleted',
+          0,
+        ),
+      ],
+    );
+
+    blocTest<UploadIndicatorCubit, UploadIndicatorState>(
+      'xoá hết mọi file đang tải → ẩn, không báo "xong"',
+      build: () => UploadIndicatorCubit(evidence),
+      act: (_) async {
+        remaining['a'] = 0;
+        summaries
+          ..add(uploading([inc('a')]))
+          ..add(const UploadSummary());
+        await pumpEventQueue();
+      },
+      expect: () => [
+        isA<UploadIndicatorActive>(),
+        isA<UploadIndicatorHidden>(),
+      ],
+    );
+
+    blocTest<UploadIndicatorCubit, UploadIndicatorState>(
+      'chạm dòng đã xong → bỏ dòng; hết dòng → ẩn nút; dòng đang tải không bỏ',
+      build: () => UploadIndicatorCubit(evidence),
+      act: (c) async {
+        summaries
+          ..add(uploading([inc('b'), inc('a')]))
+          ..add(uploading([inc('a')]));
+        await pumpEventQueue();
+        c
+          ..dismiss('a') // đang tải → không đổi
+          ..dismiss('b');
+        summaries.add(const UploadSummary());
+        await pumpEventQueue();
+        c.dismiss('a');
+      },
+      skip: 2,
+      expect: () => [
+        isA<UploadIndicatorActive>().having(
+          (s) => s.incidents.map((i) => i.incidentId),
+          'b đã bỏ',
+          ['a'],
+        ),
+        isA<UploadIndicatorDone>().having(
+          (s) => s.incidents.map((i) => i.incidentId),
+          'incidents',
+          ['a'],
+        ),
+        isA<UploadIndicatorHidden>(),
       ],
     );
 

@@ -47,6 +47,11 @@ app.*.map.json
 # Widget Preview related
 .widget_preview/
 
+# Cấu hình URL theo máy (copy từ *.example)
+.env
+.env.*
+!.env*.example
+
 # Tài liệu cá nhân (không đưa lên git)
 /docs/
 .index-build/

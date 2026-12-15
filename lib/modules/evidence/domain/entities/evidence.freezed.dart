@@ -327,7 +327,9 @@ as bool,
 /// @nodoc
 mixin _$IncidentUpload {
 
- String get incidentId; IncidentType get type; DateTime get occurredAt; int get activeCount; int get errorCount; int get uploadedBytes; int get totalBytes;
+ String get incidentId; IncidentType get type; DateTime get occurredAt; int get activeCount; int get errorCount;/// File đã `verified` của sự cố còn đang tải – cùng [activeCount] và
+/// [errorCount] cho biết số file hiện có (số giảm = có file bị xoá).
+ int get doneCount; int get uploadedBytes; int get totalBytes;
 /// Create a copy of IncidentUpload
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -339,20 +341,20 @@ $IncidentUploadCopyWith<IncidentUpload> get copyWith => _$IncidentUploadCopyWith
 @override
 bool operator ==(Object other) {
   final _this = this as IncidentUpload;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is IncidentUpload&&(identical(other.incidentId, _this.incidentId) || other.incidentId == _this.incidentId)&&(identical(other.type, _this.type) || other.type == _this.type)&&(identical(other.occurredAt, _this.occurredAt) || other.occurredAt == _this.occurredAt)&&(identical(other.activeCount, _this.activeCount) || other.activeCount == _this.activeCount)&&(identical(other.errorCount, _this.errorCount) || other.errorCount == _this.errorCount)&&(identical(other.uploadedBytes, _this.uploadedBytes) || other.uploadedBytes == _this.uploadedBytes)&&(identical(other.totalBytes, _this.totalBytes) || other.totalBytes == _this.totalBytes));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is IncidentUpload&&(identical(other.incidentId, _this.incidentId) || other.incidentId == _this.incidentId)&&(identical(other.type, _this.type) || other.type == _this.type)&&(identical(other.occurredAt, _this.occurredAt) || other.occurredAt == _this.occurredAt)&&(identical(other.activeCount, _this.activeCount) || other.activeCount == _this.activeCount)&&(identical(other.errorCount, _this.errorCount) || other.errorCount == _this.errorCount)&&(identical(other.doneCount, _this.doneCount) || other.doneCount == _this.doneCount)&&(identical(other.uploadedBytes, _this.uploadedBytes) || other.uploadedBytes == _this.uploadedBytes)&&(identical(other.totalBytes, _this.totalBytes) || other.totalBytes == _this.totalBytes));
 }
 
 
 @override
 int get hashCode {
   final _this = this as IncidentUpload;
-  return Object.hash(runtimeType,_this.incidentId,_this.type,_this.occurredAt,_this.activeCount,_this.errorCount,_this.uploadedBytes,_this.totalBytes);
+  return Object.hash(runtimeType,_this.incidentId,_this.type,_this.occurredAt,_this.activeCount,_this.errorCount,_this.doneCount,_this.uploadedBytes,_this.totalBytes);
 }
 
 @override
 String toString() {
   final _this = this as IncidentUpload;
-  return 'IncidentUpload(incidentId: ${_this.incidentId}, type: ${_this.type}, occurredAt: ${_this.occurredAt}, activeCount: ${_this.activeCount}, errorCount: ${_this.errorCount}, uploadedBytes: ${_this.uploadedBytes}, totalBytes: ${_this.totalBytes})';
+  return 'IncidentUpload(incidentId: ${_this.incidentId}, type: ${_this.type}, occurredAt: ${_this.occurredAt}, activeCount: ${_this.activeCount}, errorCount: ${_this.errorCount}, doneCount: ${_this.doneCount}, uploadedBytes: ${_this.uploadedBytes}, totalBytes: ${_this.totalBytes})';
 }
 
 
@@ -363,7 +365,7 @@ abstract mixin class $IncidentUploadCopyWith<$Res>  {
   factory $IncidentUploadCopyWith(IncidentUpload value, $Res Function(IncidentUpload) _then) = _$IncidentUploadCopyWithImpl;
 @useResult
 $Res call({
- String incidentId, IncidentType type, DateTime occurredAt, int activeCount, int errorCount, int uploadedBytes, int totalBytes
+ String incidentId, IncidentType type, DateTime occurredAt, int activeCount, int errorCount, int doneCount, int uploadedBytes, int totalBytes
 });
 
 
@@ -380,13 +382,14 @@ class _$IncidentUploadCopyWithImpl<$Res>
 
 /// Create a copy of IncidentUpload
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? incidentId = null,Object? type = null,Object? occurredAt = null,Object? activeCount = null,Object? errorCount = null,Object? uploadedBytes = null,Object? totalBytes = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? incidentId = null,Object? type = null,Object? occurredAt = null,Object? activeCount = null,Object? errorCount = null,Object? doneCount = null,Object? uploadedBytes = null,Object? totalBytes = null,}) {
   return _then(IncidentUpload(
 incidentId: null == incidentId ? _self.incidentId : incidentId // ignore: cast_nullable_to_non_nullable
 as String,type: null == type ? _self.type : type // ignore: cast_nullable_to_non_nullable
 as IncidentType,occurredAt: null == occurredAt ? _self.occurredAt : occurredAt // ignore: cast_nullable_to_non_nullable
 as DateTime,activeCount: null == activeCount ? _self.activeCount : activeCount // ignore: cast_nullable_to_non_nullable
 as int,errorCount: null == errorCount ? _self.errorCount : errorCount // ignore: cast_nullable_to_non_nullable
+as int,doneCount: null == doneCount ? _self.doneCount : doneCount // ignore: cast_nullable_to_non_nullable
 as int,uploadedBytes: null == uploadedBytes ? _self.uploadedBytes : uploadedBytes // ignore: cast_nullable_to_non_nullable
 as int,totalBytes: null == totalBytes ? _self.totalBytes : totalBytes // ignore: cast_nullable_to_non_nullable
 as int,
@@ -474,10 +477,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String incidentId,  IncidentType type,  DateTime occurredAt,  int activeCount,  int errorCount,  int uploadedBytes,  int totalBytes)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String incidentId,  IncidentType type,  DateTime occurredAt,  int activeCount,  int errorCount,  int doneCount,  int uploadedBytes,  int totalBytes)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _IncidentUpload() when $default != null:
-return $default(_that.incidentId,_that.type,_that.occurredAt,_that.activeCount,_that.errorCount,_that.uploadedBytes,_that.totalBytes);case _:
+return $default(_that.incidentId,_that.type,_that.occurredAt,_that.activeCount,_that.errorCount,_that.doneCount,_that.uploadedBytes,_that.totalBytes);case _:
   return orElse();
 
 }
@@ -495,10 +498,10 @@ return $default(_that.incidentId,_that.type,_that.occurredAt,_that.activeCount,_
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String incidentId,  IncidentType type,  DateTime occurredAt,  int activeCount,  int errorCount,  int uploadedBytes,  int totalBytes)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String incidentId,  IncidentType type,  DateTime occurredAt,  int activeCount,  int errorCount,  int doneCount,  int uploadedBytes,  int totalBytes)  $default,) {final _that = this;
 switch (_that) {
 case _IncidentUpload():
-return $default(_that.incidentId,_that.type,_that.occurredAt,_that.activeCount,_that.errorCount,_that.uploadedBytes,_that.totalBytes);case _:
+return $default(_that.incidentId,_that.type,_that.occurredAt,_that.activeCount,_that.errorCount,_that.doneCount,_that.uploadedBytes,_that.totalBytes);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -515,10 +518,10 @@ return $default(_that.incidentId,_that.type,_that.occurredAt,_that.activeCount,_
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String incidentId,  IncidentType type,  DateTime occurredAt,  int activeCount,  int errorCount,  int uploadedBytes,  int totalBytes)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String incidentId,  IncidentType type,  DateTime occurredAt,  int activeCount,  int errorCount,  int doneCount,  int uploadedBytes,  int totalBytes)?  $default,) {final _that = this;
 switch (_that) {
 case _IncidentUpload() when $default != null:
-return $default(_that.incidentId,_that.type,_that.occurredAt,_that.activeCount,_that.errorCount,_that.uploadedBytes,_that.totalBytes);case _:
+return $default(_that.incidentId,_that.type,_that.occurredAt,_that.activeCount,_that.errorCount,_that.doneCount,_that.uploadedBytes,_that.totalBytes);case _:
   return null;
 
 }
@@ -530,7 +533,7 @@ return $default(_that.incidentId,_that.type,_that.occurredAt,_that.activeCount,_
 
 
 class _IncidentUpload extends IncidentUpload {
-  const _IncidentUpload({required this.incidentId, required this.type, required this.occurredAt, this.activeCount = 0, this.errorCount = 0, this.uploadedBytes = 0, this.totalBytes = 0}): super._();
+  const _IncidentUpload({required this.incidentId, required this.type, required this.occurredAt, this.activeCount = 0, this.errorCount = 0, this.doneCount = 0, this.uploadedBytes = 0, this.totalBytes = 0}): super._();
   
 
 @override final  String incidentId;
@@ -538,6 +541,9 @@ class _IncidentUpload extends IncidentUpload {
 @override final  DateTime occurredAt;
 @override@JsonKey() final  int activeCount;
 @override@JsonKey() final  int errorCount;
+/// File đã `verified` của sự cố còn đang tải – cùng [activeCount] và
+/// [errorCount] cho biết số file hiện có (số giảm = có file bị xoá).
+@override@JsonKey() final  int doneCount;
 @override@JsonKey() final  int uploadedBytes;
 @override@JsonKey() final  int totalBytes;
 
@@ -551,18 +557,18 @@ _$IncidentUploadCopyWith<_IncidentUpload> get copyWith => __$IncidentUploadCopyW
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _IncidentUpload&&(identical(other.incidentId, incidentId) || other.incidentId == incidentId)&&(identical(other.type, type) || other.type == type)&&(identical(other.occurredAt, occurredAt) || other.occurredAt == occurredAt)&&(identical(other.activeCount, activeCount) || other.activeCount == activeCount)&&(identical(other.errorCount, errorCount) || other.errorCount == errorCount)&&(identical(other.uploadedBytes, uploadedBytes) || other.uploadedBytes == uploadedBytes)&&(identical(other.totalBytes, totalBytes) || other.totalBytes == totalBytes));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _IncidentUpload&&(identical(other.incidentId, incidentId) || other.incidentId == incidentId)&&(identical(other.type, type) || other.type == type)&&(identical(other.occurredAt, occurredAt) || other.occurredAt == occurredAt)&&(identical(other.activeCount, activeCount) || other.activeCount == activeCount)&&(identical(other.errorCount, errorCount) || other.errorCount == errorCount)&&(identical(other.doneCount, doneCount) || other.doneCount == doneCount)&&(identical(other.uploadedBytes, uploadedBytes) || other.uploadedBytes == uploadedBytes)&&(identical(other.totalBytes, totalBytes) || other.totalBytes == totalBytes));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,incidentId,type,occurredAt,activeCount,errorCount,uploadedBytes,totalBytes);
+    return Object.hash(runtimeType,incidentId,type,occurredAt,activeCount,errorCount,doneCount,uploadedBytes,totalBytes);
 }
 
 @override
 String toString() {
-    return 'IncidentUpload(incidentId: $incidentId, type: $type, occurredAt: $occurredAt, activeCount: $activeCount, errorCount: $errorCount, uploadedBytes: $uploadedBytes, totalBytes: $totalBytes)';
+    return 'IncidentUpload(incidentId: $incidentId, type: $type, occurredAt: $occurredAt, activeCount: $activeCount, errorCount: $errorCount, doneCount: $doneCount, uploadedBytes: $uploadedBytes, totalBytes: $totalBytes)';
 }
 
 
@@ -573,7 +579,7 @@ abstract mixin class _$IncidentUploadCopyWith<$Res> implements $IncidentUploadCo
   factory _$IncidentUploadCopyWith(_IncidentUpload value, $Res Function(_IncidentUpload) _then) = __$IncidentUploadCopyWithImpl;
 @override @useResult
 $Res call({
- String incidentId, IncidentType type, DateTime occurredAt, int activeCount, int errorCount, int uploadedBytes, int totalBytes
+ String incidentId, IncidentType type, DateTime occurredAt, int activeCount, int errorCount, int doneCount, int uploadedBytes, int totalBytes
 });
 
 
@@ -590,13 +596,14 @@ class __$IncidentUploadCopyWithImpl<$Res>
 
 /// Create a copy of IncidentUpload
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? incidentId = null,Object? type = null,Object? occurredAt = null,Object? activeCount = null,Object? errorCount = null,Object? uploadedBytes = null,Object? totalBytes = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? incidentId = null,Object? type = null,Object? occurredAt = null,Object? activeCount = null,Object? errorCount = null,Object? doneCount = null,Object? uploadedBytes = null,Object? totalBytes = null,}) {
   return _then(_IncidentUpload(
 incidentId: null == incidentId ? _self.incidentId : incidentId // ignore: cast_nullable_to_non_nullable
 as String,type: null == type ? _self.type : type // ignore: cast_nullable_to_non_nullable
 as IncidentType,occurredAt: null == occurredAt ? _self.occurredAt : occurredAt // ignore: cast_nullable_to_non_nullable
 as DateTime,activeCount: null == activeCount ? _self.activeCount : activeCount // ignore: cast_nullable_to_non_nullable
 as int,errorCount: null == errorCount ? _self.errorCount : errorCount // ignore: cast_nullable_to_non_nullable
+as int,doneCount: null == doneCount ? _self.doneCount : doneCount // ignore: cast_nullable_to_non_nullable
 as int,uploadedBytes: null == uploadedBytes ? _self.uploadedBytes : uploadedBytes // ignore: cast_nullable_to_non_nullable
 as int,totalBytes: null == totalBytes ? _self.totalBytes : totalBytes // ignore: cast_nullable_to_non_nullable
 as int,

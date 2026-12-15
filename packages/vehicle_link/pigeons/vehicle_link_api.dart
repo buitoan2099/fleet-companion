@@ -95,20 +95,26 @@ class TelemetrySnapshot {
 
 // ---------- Dart gọi xuống native ----------
 
+/// Lỗi trả về là `PlatformException.code`; danh sách + ý nghĩa mã:
+/// `VehicleLinkErrorCode` (lib/src/vehicle_link_error_code.dart). Native ném
+/// bằng hằng `ErrorCode` (Kotlin / Swift), không gõ chuỗi.
 @HostApi()
 abstract class VehicleLinkHostApi {
+  /// Lỗi (BLE): 'NOT_SUPPORTED' (máy không có BLE), 'BLUETOOTH_OFF',
+  /// 'PERMISSION_DENIED' (message 'bluetooth'), 'CONNECT_FAILED',
+  /// 'DEVICE_INCOMPATIBLE', 'VEHICLE_NOT_RESPONDING'.
   @async
-  void connect(SourceType source, DrivingScenario scenario);
+  void connect(SourceType source, DrivingScenario scenario, String? deviceId);
 
   void disconnect();
 
   bool isConnected();
 
-  ///lay thong tin phuong tien. Loi 'NOT_CONNECTED' neu chua ket noi
+  /// Thông tin cố định của xe. Lỗi: 'NOT_CONNECTED' nếu chưa kết nối.
   @async
   VehicleInfo getVehicleInfo();
 
-  ///doc so lieu
+  /// Đọc số liệu một lần. Lỗi: 'NOT_CONNECTED' nếu chưa kết nối.
   @async
   TelemetrySnapshot readTelemetry();
 
@@ -117,6 +123,7 @@ abstract class VehicleLinkHostApi {
 
   LocationPermissionStatus checkLocationPermission();
 
+  /// Lỗi (Android): 'NO_ACTIVITY', 'REQUEST_IN_PROGRESS'.
   @async
   LocationPermissionStatus requestLocationPermission(bool background);
 
@@ -128,10 +135,12 @@ abstract class VehicleLinkHostApi {
   NotificationAccess checkNotificationPermission();
 
   /// Hiện hộp thoại hệ thống nếu còn hỏi được; không thì trả trạng thái hiện tại.
+  /// Lỗi (Android): 'NO_ACTIVITY', 'REQUEST_IN_PROGRESS'.
   @async
   NotificationAccess requestNotificationPermission();
 
-  /// Lỗi: 'PERMISSION_DENIED' (chưa có whenInUse), 'GPS_OFF', 'TRIP_ACTIVE'.
+  /// Lỗi: 'PERMISSION_DENIED' (chưa có whenInUse), 'GPS_OFF', 'TRIP_ACTIVE',
+  /// 'START_FAILED'.
   @async
   String startTrip(TripConfig config);
 
@@ -161,14 +170,37 @@ abstract class VehicleLinkHostApi {
   void deleteTripJournal(String tripId);
 
   /// `true` một lần sau khi người dùng bấm thông báo chuyến đi (đang ghi /
-  /// gián đoạn) để mở app; đọc xong thì xoá. App gọi khi khởi động và mỗi lần
-  /// quay lại từ nền. iOS luôn `false` (không có thông báo chuyến đi).
+  /// gián đoạn; iOS cả Live Activity) để mở app; đọc xong thì xoá. App gọi
+  /// khi khởi động và mỗi lần quay lại từ nền.
   bool consumeOpenTripRequest();
+
+  // ---------- BLE ----------
+
+  /// @async: iOS chỉ biết trạng thái thật sau callback
+  /// `centralManagerDidUpdateState` đầu tiên.
+  @async
+  BluetoothState bluetoothState();
+
+  /// Quyền quét + kết nối: Android 12+ SCAN/CONNECT, ≤ 11 vị trí; iOS hỏi khi
+  /// tạo CBCentralManager lần đầu. `true` = đã đủ quyền.
+  /// Lỗi (Android): 'NO_ACTIVITY', 'REQUEST_IN_PROGRESS'.
+  @async
+  bool requestBluetoothPermission();
+
+  /// Quét [timeoutMs] rồi tự dừng; kết quả qua `streamBleDevices`. Gọi lại khi
+  /// đang quét → quét lại từ đầu. @async: iOS phải chờ biết trạng thái
+  /// Bluetooth trước khi quét.
+  /// Lỗi: 'BLUETOOTH_OFF', 'PERMISSION_DENIED' (message 'bluetooth'),
+  /// 'NOT_SUPPORTED' (máy không có BLE).
+  @async
+  void startBleScan(int timeoutMs);
+
+  void stopBleScan();
 }
 
 @FlutterApi()
 abstract class VehicleLinkFlutterApi {
-  ///Bao trang thai ket noi thay doi
+  /// Báo trạng thái kết nối thay đổi.
   void onConnectionChanged(bool connected, String? reason);
 
   void onTripStatusChanged(TripStatus? status);
@@ -179,6 +211,10 @@ abstract class VehicleLinkEventApi {
   TelemetrySnapshot streamTelemetry();
 
   TrackPoint streamTrackPoints();
+
+  /// Cả danh sách mỗi lần đổi (≤ 1 lần / giây) – không phát từng thiết bị lẻ.
+  /// Xếp: bộ đọc OBD trước, rồi RSSI mạnh trước.
+  List<BleDevice> streamBleDevices();
 }
 
 // ---------- Vị trí + chuyến đi ----------
@@ -282,3 +318,26 @@ class TripStatus {
   /// cuối / điểm cuối). Ghi tiếp → cộng (lúc ghi tiếp − giá trị này) vào [pausedMs].
   int? interruptedAtMs;
 }
+
+/// Một thiết bị BLE thấy khi quét.
+class BleDevice {
+  BleDevice({
+    required this.id,
+    this.name,
+    required this.rssi,
+    required this.likelyObd,
+  });
+
+  /// Android: địa chỉ MAC. iOS: `CBPeripheral.identifier` (UUID riêng cho app,
+  /// không phải MAC) → "thiết bị đã dùng" lưu theo từng nền tảng.
+  String id;
+  String? name;
+
+  /// dBm, càng gần 0 càng gần.
+  int rssi;
+
+  /// Quảng bá service UUID OBD hay gặp, hoặc tên gợi ý (OBD, ELM, V-LINK, iCar).
+  bool likelyObd;
+}
+
+enum BluetoothState { on, off, unauthorized, unsupported }

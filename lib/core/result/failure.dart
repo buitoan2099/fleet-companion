@@ -66,6 +66,35 @@ final class TripActiveFailure extends Failure {
   String toString() => 'TripActiveFailure()';
 }
 
+/// Bluetooth của máy đang tắt (`BLUETOOTH_OFF`).
+final class BluetoothOffFailure extends Failure {
+  const BluetoothOffFailure();
+
+  @override
+  String toString() => 'BluetoothOffFailure()';
+}
+
+/// Thiết bị BLE không phải bộ đọc OBD / không trả lời lệnh ELM327
+/// (`DEVICE_INCOMPATIBLE`).
+final class DeviceIncompatibleFailure extends Failure {
+  const DeviceIncompatibleFailure();
+
+  @override
+  String toString() => 'DeviceIncompatibleFailure()';
+}
+
+/// Bộ đọc OBD trả lời nhưng xe không (`VEHICLE_NOT_RESPONDING`): thường do
+/// chưa bật khoá điện. Bật rồi thử lại là được.
+final class VehicleNotRespondingFailure extends Failure {
+  const VehicleNotRespondingFailure();
+
+  @override
+  bool get isRetryable => true;
+
+  @override
+  String toString() => 'VehicleNotRespondingFailure()';
+}
+
 /// Lỗi native khác, giữ nguyên code để log / Crashlytics.
 final class NativeFailure extends Failure {
   const NativeFailure(this.code, [this.detail]);
