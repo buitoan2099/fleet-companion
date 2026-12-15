@@ -4,12 +4,22 @@ A Flutter app (Android + iOS) for fleet drivers: connect to a vehicle through a 
 
 The project favours **depth over breadth**: a few hard problems, solved end to end, measured, and explained.
 
-| # | Problem | Key question |
-| --- | --- | --- |
-| A | Trip recording without data loss | What happens when the app is backgrounded, the screen is off, the OS kills the process, or a permission is revoked mid-trip? |
-| B | Offline-first sync, no duplicates, no loss | Network drops, 5xx / timeouts, client retries, app killed with a non-empty queue |
-| C | Real-time data without jank | 5 Hz telemetry over platform channels, 1-hour trips with 3,600+ points, low-end devices |
-| D | Resumable evidence upload | A 500 MB video drops at 73% – resume from the offset, no duplicate chunks, SHA-256 verified |
+| #   | Problem                                    | Key question                                                                                                                 |
+| --- | ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| A   | Trip recording without data loss           | What happens when the app is backgrounded, the screen is off, the OS kills the process, or a permission is revoked mid-trip? |
+| B   | Offline-first sync, no duplicates, no loss | Network drops, 5xx / timeouts, client retries, app killed with a non-empty queue                                             |
+| C   | Real-time data without jank                | 5 Hz telemetry over platform channels, 1-hour trips with 3,600+ points, low-end devices                                      |
+| D   | Resumable evidence upload                  | A 500 MB video drops at 73% – resume from the offset, no duplicate chunks, SHA-256 verified                                  |
+
+## Demo
+
+[Download APK](https://github.com/buitoan2099/Fleet-compaion/releases/latest) (arm64). It talks to a public mock server on Render's free plan: the first request after ~15 minutes idle takes up to a minute while the server wakes up, and data is wiped when it sleeps.
+
+Test account: `0901234567` / `123456` (public – don't upload real photos or personal data).
+
+| Dashboard                                                                                     | Trip                                                                           | Incident upload                                                                                |
+| --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
+| <img src=".github/screenshots/dashboard.png" width="240" alt="Dashboard with live telemetry"> | <img src=".github/screenshots/trip_map.png" width="240" alt="Trip on the map"> | <img src=".github/screenshots/incident_upload.png" width="240" alt="Incident evidence upload"> |
 
 ## Tech stack
 
@@ -50,12 +60,12 @@ See [`mock_server/README.md`](mock_server/README.md).
 
 ### Code generation
 
-| What changed | Command |
-| --- | --- |
-| freezed / json / injectable / Drift annotations | `dart run build_runner build -d` |
-| `lib/l10n/*.arb` | `flutter gen-l10n` |
+| What changed                                          | Command                                                                             |
+| ----------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| freezed / json / injectable / Drift annotations       | `dart run build_runner build -d`                                                    |
+| `lib/l10n/*.arb`                                      | `flutter gen-l10n`                                                                  |
 | `packages/vehicle_link/pigeons/vehicle_link_api.dart` | `cd packages/vehicle_link && dart run pigeon --input pigeons/vehicle_link_api.dart` |
-| Added / removed a Swift file in the plugin | `cd ios && pod install` |
+| Added / removed a Swift file in the plugin            | `cd ios && pod install`                                                             |
 
 ## Architecture
 

@@ -43,7 +43,7 @@ Test accounts: `0901234567` / `123456`, `0912345678` / `123456`, `0913216520` / 
 | Env var | Default | Meaning |
 | --- | --- | --- |
 | `PORT` | `8081` | Listen port |
-| `ACCESS_TTL_SEC` | `300` | Access token lifetime (set e.g. `30` to exercise refresh) |
+| `ACCESS_TTL_SEC` | `600` | Access token lifetime (set e.g. `30` to exercise refresh) |
 | `FAIL_RATE` | `0` | Share of `/trips*`, `/uploads*`, `/incidents*` requests answered `500` before being processed |
 | `ACK_LOSS` | `0` | Share of successful requests on those paths answered `502` after being processed (lost response) |
 | `LATENCY_MS` | `0` | Extra delay for each request on those paths |
@@ -67,9 +67,9 @@ On start the server deletes partial files left in `<STORAGE_DIR>/uploads/` by a 
 Build the app against it (HTTPS required in release builds): set `API_BASE_URL=https://<service>.onrender.com` in `.env.prod`, then
 
 ```bash
-flutter build apk --release -t lib/main_prod.dart
+flutter build apk --release --flavor prod -t lib/main_prod.dart
 # or override without editing the file:
-flutter build apk --release -t lib/main_prod.dart --dart-define=API_URL=https://<service>.onrender.com
+flutter build apk --release --flavor prod -t lib/main_prod.dart --dart-define=API_URL=https://<service>.onrender.com
 ```
 
 Tests call the handler in-process (no port): `dart test`.

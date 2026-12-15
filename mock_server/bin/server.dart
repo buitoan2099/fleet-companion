@@ -22,7 +22,7 @@ void main(List<String> args) async {
   final accessTtl = int.tryParse(env['ACCESS_TTL_SEC'] ?? '');
   final auth = AuthApi(
     accessTtl: accessTtl == null
-        ? const Duration(minutes: 5)
+        ? const Duration(minutes: 10)
         : Duration(seconds: accessTtl),
   );
 

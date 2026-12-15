@@ -11,7 +11,7 @@ import 'package:shelf_router/shelf_router.dart';
 ///   hiệu lực. Dùng lại refresh token cũ → 401 và huỷ cả phiên (nghi bị lộ).
 class AuthApi {
   AuthApi({
-    this.accessTtl = const Duration(minutes: 5),
+    this.accessTtl = const Duration(minutes: 10),
     this.refreshTtl = const Duration(days: 30),
     DateTime Function()? now,
   }) : _now = now ?? DateTime.now;
