@@ -24,7 +24,7 @@ Flutter 3.47.6 · Dart 3.13.5 · BLoC/Cubit · get_it + injectable · go_router 
 
 ```
 lib/app/       lắp ráp: bootstrap, DI, router, config flavor (import được mọi thứ, không ai import app/)
-lib/features/<f>/                MÀN HÌNH: pages/, widgets/, bloc/ (Cubit/Bloc) – không có domain/data/presentation
+lib/features/<f>/                MÀN HÌNH: một màn → <màn>_page.dart, bloc/, widgets/, popup/ ở gốc; nhiều màn → <màn>/ mỗi màn + shared/ (xem architecture.md mục 2a)
 lib/modules/<m>/                 NGHIỆP VỤ: domain/, data/, barrel <m>.dart (API công khai)
 lib/shared/    hạ tầng có Flutter: bloc (event transformer RxDart), error (failure_mapper, failure_message), extensions, loading (LoadingCubit/Controller/Overlay), navigation, network (Dio, interceptor, TokenProvider), preferences (AppCubit: theme + ngôn ngữ), storage (SharedPreferences, SecureStore), theme, ui
 lib/core/      Dart thuần: result/ (Result, Ok, Err, Unit, Failure), validation/ (PhoneValidator), datetime/ (khi cần)

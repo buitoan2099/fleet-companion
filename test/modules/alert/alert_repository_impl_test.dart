@@ -2,6 +2,7 @@ import 'package:drift/native.dart';
 import 'package:fleet_companion/core/result/result.dart';
 import 'package:fleet_companion/modules/alert/alert.dart';
 import 'package:fleet_companion/modules/alert/data/repositories/alert_repository_impl.dart';
+import 'package:fleet_companion/modules/alert/data/sources/local/alert_local_source.dart';
 import 'package:fleet_companion/shared/database/app_database.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -17,7 +18,7 @@ void main() {
     now = t0;
     ids = 0;
     repo = AlertRepositoryImpl.withOptions(
-      db,
+      AlertLocalSource(db),
       now: () => now,
       newId: () => 'a${++ids}',
     );

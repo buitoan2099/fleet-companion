@@ -1,17 +1,17 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart';
-import 'package:fleet_companion/modules/auth/data/datasources/auth_api.dart';
-import 'package:fleet_companion/modules/auth/data/datasources/token_refresher.dart';
-import 'package:fleet_companion/modules/auth/data/datasources/token_storage.dart';
+import 'package:fleet_companion/modules/auth/data/adapters/token_refresher.dart';
 import 'package:fleet_companion/modules/auth/data/models/auth_tokens_dto.dart';
 import 'package:fleet_companion/modules/auth/data/models/user_dto.dart';
+import 'package:fleet_companion/modules/auth/data/sources/local/token_storage.dart';
+import 'package:fleet_companion/modules/auth/data/sources/remote/auth_remote_source.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../../helpers/fake_secure_store.dart';
 
-class _MockApi extends Mock implements AuthApi;
+class _MockApi extends Mock implements AuthRemoteSource;
 
 const _newTokens = AuthTokensDto(
   accessToken: 'access-2',

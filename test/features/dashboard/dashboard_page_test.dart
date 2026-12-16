@@ -1,6 +1,6 @@
 import 'package:bloc_test/bloc_test.dart';
 import 'package:fleet_companion/features/dashboard/bloc/dashboard_cubit.dart';
-import 'package:fleet_companion/features/dashboard/pages/dashboard_page.dart';
+import 'package:fleet_companion/features/dashboard/dashboard_page.dart';
 import 'package:fleet_companion/l10n/gen/app_localizations.dart';
 import 'package:fleet_companion/modules/vehicle/vehicle.dart';
 import 'package:fleet_companion/shared/theme/app_theme.dart';

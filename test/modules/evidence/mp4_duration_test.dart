@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:fleet_companion/modules/evidence/data/files/mp4_duration.dart';
+import 'package:fleet_companion/modules/evidence/data/sources/local/mp4_duration.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../helpers/mp4_boxes.dart';

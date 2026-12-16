@@ -2,7 +2,7 @@ import 'package:bloc_test/bloc_test.dart';
 import 'package:fleet_companion/core/result/result.dart';
 import 'package:fleet_companion/features/settings/bloc/settings_cubit.dart';
 import 'package:fleet_companion/features/settings/bloc/sync_status_cubit.dart';
-import 'package:fleet_companion/features/settings/pages/settings_page.dart';
+import 'package:fleet_companion/features/settings/settings_page.dart';
 import 'package:fleet_companion/features/settings/widgets/app_switch.dart';
 import 'package:fleet_companion/features/settings/widgets/sync_card.dart';
 import 'package:fleet_companion/l10n/gen/app_localizations.dart';

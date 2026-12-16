@@ -1,8 +1,8 @@
 import 'package:drift/drift.dart';
-import 'package:fleet_companion/modules/alert/data/local/alert_tables.dart';
-import 'package:fleet_companion/modules/evidence/data/local/evidence_tables.dart';
-import 'package:fleet_companion/modules/sync/data/local/sync_tables.dart';
-import 'package:fleet_companion/modules/trip/data/local/trip_tables.dart';
+import 'package:fleet_companion/modules/alert/data/sources/local/alert_tables.dart';
+import 'package:fleet_companion/modules/evidence/data/sources/local/evidence_tables.dart';
+import 'package:fleet_companion/modules/sync/data/sources/local/sync_tables.dart';
+import 'package:fleet_companion/modules/trip/data/sources/local/trip_tables.dart';
 
 part 'app_database.g.dart';
 

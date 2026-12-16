@@ -1,7 +1,7 @@
 import 'package:bloc_test/bloc_test.dart';
 import 'package:fleet_companion/core/result/result.dart';
 import 'package:fleet_companion/features/onboarding/bloc/location_permission_cubit.dart';
-import 'package:fleet_companion/features/onboarding/pages/location_permission_page.dart';
+import 'package:fleet_companion/features/onboarding/location_permission_page.dart';
 import 'package:fleet_companion/l10n/gen/app_localizations.dart';
 import 'package:fleet_companion/modules/location/location.dart';
 import 'package:fleet_companion/shared/theme/app_theme.dart';

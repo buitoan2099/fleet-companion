@@ -1,11 +1,10 @@
-import 'package:drift/drift.dart';
 import 'package:fleet_companion/core/result/result.dart';
-import 'package:fleet_companion/modules/trip/data/datasources/trip_api.dart';
 import 'package:fleet_companion/modules/trip/data/mappers/trip_row_mappers.dart';
+import 'package:fleet_companion/modules/trip/data/sources/local/trip_local_source.dart';
+import 'package:fleet_companion/modules/trip/data/sources/remote/trip_remote_source.dart';
 import 'package:fleet_companion/modules/trip/domain/entities/track_point.dart';
 import 'package:fleet_companion/modules/trip/domain/entities/trip_summary.dart';
 import 'package:fleet_companion/modules/trip/domain/repositories/trip_history_repository.dart';
-import 'package:fleet_companion/shared/database/app_database.dart';
 import 'package:fleet_companion/shared/error/failure_mapper.dart';
 import 'package:fleet_companion/shared/session/contracts/current_user.dart';
 import 'package:injectable/injectable.dart';
@@ -16,84 +15,58 @@ import 'package:injectable/injectable.dart';
 /// Đọc một lần; màn tự đọc lại khi hiện lại.
 @LazySingleton(as: TripHistoryRepository)
 class TripHistoryRepositoryImpl implements TripHistoryRepository {
-  TripHistoryRepositoryImpl(this._db, this._api, this._user);
+  TripHistoryRepositoryImpl(this._local, this._api, this._user);
 
-  final AppDatabase _db;
-  final TripApi _api;
+  final TripLocalSource _local;
+  final TripRemoteSource _api;
   final CurrentUser _user;
 
   static const _finished = 'finished';
 
-  /// Chưa đăng nhập → không khớp hàng nào.
-  Expression<bool> _mine($TripRecordsTable t) {
-    final id = _user.id;
-    return id == null ? const Constant(false) : t.ownerId.equals(id);
-  }
-
+  /// Chưa đăng nhập → không thấy chuyến nào (không truy vấn).
   @override
   Future<Result<List<TripSummary>>> listTrips({
     required int limit,
     DateTime? before,
   }) => guardDatabase(() async {
-    final rows =
-        await (_db.select(_db.tripRecords)
-              ..where(
-                (t) =>
-                    t.status.equals(_finished) &
-                    _mine(t) &
-                    (before == null
-                        ? const Constant(true)
-                        : t.startedAtMs.isSmallerThanValue(
-                            before.millisecondsSinceEpoch,
-                          )),
-              )
-              ..orderBy([
-                (t) => OrderingTerm(
-                  expression: t.startedAtMs,
-                  mode: OrderingMode.desc,
-                ),
-              ])
-              ..limit(limit))
-            .get();
+    final owner = _user.id;
+    if (owner == null) return const <TripSummary>[];
+    final rows = await _local.tripsOf(
+      owner,
+      status: _finished,
+      limit: limit,
+      beforeMs: before?.millisecondsSinceEpoch,
+    );
     return [for (final r in rows) r.toSummary()];
   });
 
   @override
   Future<Result<List<TripSummary>>> tripsSince(DateTime from) =>
       guardDatabase(() async {
-        final rows =
-            await (_db.select(_db.tripRecords)..where(
-                  (t) =>
-                      t.status.equals(_finished) &
-                      _mine(t) &
-                      t.startedAtMs.isBiggerOrEqualValue(
-                        from.millisecondsSinceEpoch,
-                      ),
-                ))
-                .get();
+        final owner = _user.id;
+        if (owner == null) return const <TripSummary>[];
+        final rows = await _local.tripsSince(
+          owner,
+          status: _finished,
+          fromMs: from.millisecondsSinceEpoch,
+        );
         return [for (final r in rows) r.toSummary()];
       });
 
   @override
   Future<Result<TripSummary?>> getTrip(String tripId) =>
       guardDatabase(() async {
-        final row = await (_db.select(
-          _db.tripRecords,
-        )..where((t) => t.id.equals(tripId) & _mine(t))).getSingleOrNull();
+        final owner = _user.id;
+        if (owner == null) return null;
+        final row = await _local.findTrip(tripId, ownerId: owner);
         return row?.toSummary();
       });
 
   @override
   Future<Result<List<TrackPoint>>> loadPoints(String tripId) async {
     final local = await guardDatabase(() async {
-      final trip = await (_db.select(
-        _db.tripRecords,
-      )..where((t) => t.id.equals(tripId))).getSingleOrNull();
-      final points =
-          await (_db.select(_db.tripPoints)
-                ..where((p) => p.tripId.equals(tripId))
-                ..orderBy([(p) => OrderingTerm(expression: p.seq)]))
-              .get();
+      final trip = await _local.findTrip(tripId);
+      final points = await _local.pointsOf(tripId);
       return (trip: trip, points: [for (final p in points) p.toEntity()]);
     });
     if (local case Err(:final failure)) return Err(failure);

@@ -1,7 +1,7 @@
 import 'dart:io';
 
-import 'package:fleet_companion/modules/evidence/data/files/evidence_files.dart';
 import 'package:fleet_companion/modules/evidence/data/models/evidence_upload_dto.dart';
+import 'package:fleet_companion/modules/evidence/data/sources/local/evidence_files.dart';
 import 'package:fleet_companion/modules/evidence/domain/entities/evidence.dart';
 import 'package:fleet_companion/modules/evidence/domain/entities/incident.dart';
 import 'package:fleet_companion/shared/database/app_database.dart';

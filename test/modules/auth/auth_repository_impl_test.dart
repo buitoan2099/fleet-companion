@@ -4,28 +4,28 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:fleet_companion/core/result/result.dart';
 import 'package:fleet_companion/modules/auth/auth.dart';
-import 'package:fleet_companion/modules/auth/data/datasources/auth_api.dart';
-import 'package:fleet_companion/modules/auth/data/datasources/biometric_auth.dart';
-import 'package:fleet_companion/modules/auth/data/datasources/known_accounts.dart';
-import 'package:fleet_companion/modules/auth/data/datasources/session_api.dart';
-import 'package:fleet_companion/modules/auth/data/datasources/token_refresher.dart';
-import 'package:fleet_companion/modules/auth/data/datasources/token_storage.dart';
+import 'package:fleet_companion/modules/auth/data/adapters/token_refresher.dart';
 import 'package:fleet_companion/modules/auth/data/models/auth_tokens_dto.dart';
 import 'package:fleet_companion/modules/auth/data/models/user_dto.dart';
 import 'package:fleet_companion/modules/auth/data/repositories/auth_repository_impl.dart';
+import 'package:fleet_companion/modules/auth/data/sources/local/biometric_auth.dart';
+import 'package:fleet_companion/modules/auth/data/sources/local/known_accounts.dart';
+import 'package:fleet_companion/modules/auth/data/sources/local/token_storage.dart';
+import 'package:fleet_companion/modules/auth/data/sources/remote/auth_remote_source.dart';
+import 'package:fleet_companion/modules/auth/data/sources/remote/session_remote_source.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../../helpers/fake_key_value_store.dart';
 import '../../helpers/fake_secure_store.dart';
 
-class _MockApi extends Mock implements AuthApi;
+class _MockApi extends Mock implements AuthRemoteSource;
 
 class _MockBiometric extends Mock implements BiometricAuth;
 
 class _MockRefresher extends Mock implements TokenRefresher;
 
-class _MockSession extends Mock implements SessionApi;
+class _MockSession extends Mock implements SessionRemoteSource;
 
 const _an = AuthUser(id: 'u1', phone: '0901234567', name: 'An');
 const _binh = AuthUser(id: 'u2', phone: '0912345678', name: 'Bình');

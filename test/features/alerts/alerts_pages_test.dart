@@ -1,9 +1,9 @@
 import 'package:bloc_test/bloc_test.dart';
 import 'package:fleet_companion/core/result/result.dart';
-import 'package:fleet_companion/features/alerts/bloc/alert_detail_cubit.dart';
-import 'package:fleet_companion/features/alerts/bloc/alerts_cubit.dart';
-import 'package:fleet_companion/features/alerts/pages/alert_detail_page.dart';
-import 'package:fleet_companion/features/alerts/pages/alerts_page.dart';
+import 'package:fleet_companion/features/alerts/alert_detail/alert_detail_page.dart';
+import 'package:fleet_companion/features/alerts/alert_detail/bloc/alert_detail_cubit.dart';
+import 'package:fleet_companion/features/alerts/alerts/alerts_page.dart';
+import 'package:fleet_companion/features/alerts/alerts/bloc/alerts_cubit.dart';
 import 'package:fleet_companion/l10n/gen/app_localizations.dart';
 import 'package:fleet_companion/modules/alert/alert.dart';
 import 'package:fleet_companion/modules/evidence/evidence.dart';

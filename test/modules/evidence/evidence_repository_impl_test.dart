@@ -5,12 +5,12 @@ import 'package:dio/dio.dart';
 import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:drift/native.dart';
 import 'package:fleet_companion/core/result/result.dart';
-import 'package:fleet_companion/modules/evidence/data/datasources/uploads_client.dart';
-import 'package:fleet_companion/modules/evidence/data/datasources/video_thumbnailer.dart';
-import 'package:fleet_companion/modules/evidence/data/files/evidence_files.dart';
 import 'package:fleet_companion/modules/evidence/data/models/evidence_upload_dto.dart';
 import 'package:fleet_companion/modules/evidence/data/repositories/evidence_repository_impl.dart';
 import 'package:fleet_companion/modules/evidence/data/repositories/evidence_signals.dart';
+import 'package:fleet_companion/modules/evidence/data/sources/local/evidence_files.dart';
+import 'package:fleet_companion/modules/evidence/data/sources/local/video_thumbnailer.dart';
+import 'package:fleet_companion/modules/evidence/data/sources/remote/uploads_remote_source.dart';
 import 'package:fleet_companion/modules/evidence/evidence.dart';
 import 'package:fleet_companion/shared/database/app_database.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -21,7 +21,7 @@ import '../../helpers/mp4_boxes.dart' as mp4;
 
 class _MockThumbnailer extends Mock implements VideoThumbnailer;
 
-class _MockClient extends Mock implements UploadsClient;
+class _MockClient extends Mock implements UploadsRemoteSource;
 
 DioException _status(int code) => DioException(
   requestOptions: RequestOptions(),

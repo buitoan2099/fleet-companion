@@ -5,17 +5,17 @@ import 'package:dio/dio.dart';
 import 'package:drift/drift.dart' hide isNull;
 import 'package:drift/native.dart';
 import 'package:fleet_companion/core/result/result.dart';
-import 'package:fleet_companion/modules/evidence/data/datasources/uploads_client.dart';
 import 'package:fleet_companion/modules/evidence/data/models/evidence_upload_dto.dart';
 import 'package:fleet_companion/modules/evidence/data/repositories/evidence_signals.dart';
 import 'package:fleet_companion/modules/evidence/data/repositories/evidence_sync_repository_impl.dart';
+import 'package:fleet_companion/modules/evidence/data/sources/remote/uploads_remote_source.dart';
 import 'package:fleet_companion/shared/database/app_database.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../../helpers/fake_current_user.dart';
 
-class _MockClient extends Mock implements UploadsClient;
+class _MockClient extends Mock implements UploadsRemoteSource;
 
 DioException _status(int code) => DioException(
   requestOptions: RequestOptions(),

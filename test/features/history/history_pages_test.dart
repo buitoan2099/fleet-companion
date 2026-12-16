@@ -2,11 +2,11 @@ import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:fleet_companion/core/result/result.dart';
-import 'package:fleet_companion/features/history/bloc/history_bloc.dart';
-import 'package:fleet_companion/features/history/bloc/trip_detail_cubit.dart';
-import 'package:fleet_companion/features/history/pages/history_page.dart';
-import 'package:fleet_companion/features/history/pages/trip_detail_page.dart';
-import 'package:fleet_companion/features/history/widgets/trip_tile.dart';
+import 'package:fleet_companion/features/history/history/bloc/history_bloc.dart';
+import 'package:fleet_companion/features/history/history/history_page.dart';
+import 'package:fleet_companion/features/history/history/widgets/trip_tile.dart';
+import 'package:fleet_companion/features/history/trip_detail/bloc/trip_detail_cubit.dart';
+import 'package:fleet_companion/features/history/trip_detail/trip_detail_page.dart';
 import 'package:fleet_companion/l10n/gen/app_localizations.dart';
 import 'package:fleet_companion/modules/trip/trip.dart';
 import 'package:fleet_companion/shared/theme/app_theme.dart';

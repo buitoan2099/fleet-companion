@@ -27,26 +27,26 @@ const Set<(String, String)> _allowed = {
   // Một AppDatabase gom bảng Drift của các module (transaction chung, một file DB).
   (
     'shared/database/app_database.dart',
-    'package:fleet_companion/modules/trip/data/local/trip_tables.dart',
+    'package:fleet_companion/modules/trip/data/sources/local/trip_tables.dart',
   ),
   (
     'shared/database/app_database.dart',
-    'package:fleet_companion/modules/sync/data/local/sync_tables.dart',
+    'package:fleet_companion/modules/sync/data/sources/local/sync_tables.dart',
   ),
   (
     'shared/database/app_database.dart',
-    'package:fleet_companion/modules/evidence/data/local/evidence_tables.dart',
+    'package:fleet_companion/modules/evidence/data/sources/local/evidence_tables.dart',
   ),
   (
     'shared/database/app_database.dart',
-    'package:fleet_companion/modules/alert/data/local/alert_tables.dart',
+    'package:fleet_companion/modules/alert/data/sources/local/alert_tables.dart',
   ),
 };
 
 class _Import {
   _Import(this.from, this.target);
 
-  /// Đường dẫn tương đối trong lib/, vd `features/dashboard/pages/x.dart`.
+  /// Đường dẫn tương đối trong lib/, vd `features/history/trip_detail/x.dart`.
   final String from;
 
   /// URI gốc trong câu import / export.
@@ -95,6 +95,18 @@ String? _segment(String path, String prefix, int index) {
 
 String? _moduleOf(String path) => _segment(path, 'modules/', 0);
 String? _featureOf(String path) => _segment(path, 'features/', 0);
+
+/// Thư mục con của feature không phải là một màn.
+const _featureCommonDirs = {'bloc', 'widgets', 'popup', 'models', 'shared'};
+
+/// Màn chứa file: `features/<f>/<màn>/...` (feature nhiều màn). File ở gốc
+/// feature hoặc trong [_featureCommonDirs] → null.
+String? _screenOf(String path) {
+  if (!path.startsWith('features/')) return null;
+  final parts = path.substring('features/'.length).split('/');
+  if (parts.length < 3 || _featureCommonDirs.contains(parts[1])) return null;
+  return parts[1];
+}
 
 bool _isFlutterUi(String target) =>
     RegExp(r'^package:flutter/(widgets|material|cupertino)\.dart$')
@@ -217,6 +229,62 @@ void main() {
       }
       return false;
     });
+  });
+
+  test('features/<f>/<màn>/: không import màn khác; bloc/ shared/ không import màn', () {
+    expectNone(
+      'màn import màn khác (dùng chung → <f>/shared/ hoặc <f>/bloc/)',
+      (i) {
+        final local = i.local;
+        if (local == null) return false;
+        final feature = _featureOf(i.from);
+        if (feature == null || _featureOf(local) != feature) return false;
+        final target = _screenOf(local);
+        return target != null && target != _screenOf(i.from);
+      },
+    );
+  });
+
+  test('modules/<m>/data/: chỉ đọc / ghi bảng Drift của module mình', () {
+    // Bảng = class `extends Table` trong modules/<m>/data/sources/local/*_tables.dart;
+    // getter trên AppDatabase = tên class viết thường chữ đầu (TripRecords → tripRecords).
+    final owner = <String, String>{};
+    final tableClass = RegExp(r'class (\w+) extends Table');
+    for (final f in Directory('lib/modules').listSync(recursive: true)) {
+      final path = f.path.replaceAll(r'\', '/');
+      if (f is! File || !path.endsWith('_tables.dart')) continue;
+      final module = _moduleOf(path.replaceFirst(RegExp('^lib/'), ''))!;
+      for (final m in tableClass.allMatches(f.readAsStringSync())) {
+        final name = m.group(1)!;
+        owner[name[0].toLowerCase() + name.substring(1)] = module;
+      }
+    }
+    expect(owner, isNotEmpty, reason: 'không tìm thấy bảng Drift nào');
+
+    final access = RegExp(r'\b_?db\.(\w+)');
+    final bad = <String>[];
+    for (final f in Directory('lib/modules').listSync(recursive: true)) {
+      final path = f.path.replaceAll(r'\', '/');
+      if (f is! File || !path.contains('/data/') || !path.endsWith('.dart')) {
+        continue;
+      }
+      final rel = path.replaceFirst(RegExp('^lib/'), '');
+      if (_isGenerated(rel)) continue;
+      final module = _moduleOf(rel);
+      for (final m in access.allMatches(f.readAsStringSync())) {
+        final tableOwner = owner[m.group(1)];
+        if (tableOwner != null && tableOwner != module) {
+          bad.add('$rel  →  ${m.group(1)} (bảng của $tableOwner)');
+        }
+      }
+    }
+    expect(
+      bad,
+      isEmpty,
+      reason:
+          'Cần dữ liệu module khác → gọi qua barrel của module đó\n'
+          '${bad.join('\n')}',
+    );
   });
 
   test('mọi module có trong đồ thị phụ thuộc, và đồ thị không có vòng', () {

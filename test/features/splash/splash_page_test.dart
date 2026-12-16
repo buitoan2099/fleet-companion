@@ -1,7 +1,7 @@
 import 'package:bloc_test/bloc_test.dart';
 import 'package:fleet_companion/core/result/result.dart';
 import 'package:fleet_companion/features/splash/bloc/splash_cubit.dart';
-import 'package:fleet_companion/features/splash/pages/splash_page.dart';
+import 'package:fleet_companion/features/splash/splash_page.dart';
 import 'package:fleet_companion/l10n/gen/app_localizations.dart';
 import 'package:fleet_companion/shared/theme/app_theme.dart';
 import 'package:flutter/material.dart';

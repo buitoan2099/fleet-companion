@@ -1,12 +1,12 @@
 import 'dart:async';
 
 import 'package:fleet_companion/core/result/result.dart';
-import 'package:fleet_companion/modules/auth/data/datasources/auth_api.dart';
-import 'package:fleet_companion/modules/auth/data/datasources/biometric_auth.dart';
-import 'package:fleet_companion/modules/auth/data/datasources/known_accounts.dart';
-import 'package:fleet_companion/modules/auth/data/datasources/session_api.dart';
-import 'package:fleet_companion/modules/auth/data/datasources/token_refresher.dart';
-import 'package:fleet_companion/modules/auth/data/datasources/token_storage.dart';
+import 'package:fleet_companion/modules/auth/data/adapters/token_refresher.dart';
+import 'package:fleet_companion/modules/auth/data/sources/local/biometric_auth.dart';
+import 'package:fleet_companion/modules/auth/data/sources/local/known_accounts.dart';
+import 'package:fleet_companion/modules/auth/data/sources/local/token_storage.dart';
+import 'package:fleet_companion/modules/auth/data/sources/remote/auth_remote_source.dart';
+import 'package:fleet_companion/modules/auth/data/sources/remote/session_remote_source.dart';
 import 'package:fleet_companion/modules/auth/domain/entities/auth_session.dart';
 import 'package:fleet_companion/modules/auth/domain/entities/auth_user.dart';
 import 'package:fleet_companion/modules/auth/domain/entities/biometric_kind.dart';
@@ -38,11 +38,11 @@ class AuthRepositoryImpl implements AuthRepository {
     _expiredSub = _refresher.sessionExpired.listen((_) => unawaited(_expire()));
   }
 
-  final AuthApi _api;
+  final AuthRemoteSource _api;
   final TokenStorage _storage;
   final BiometricAuth _biometric;
   final TokenRefresher _refresher;
-  final SessionApi _session;
+  final SessionRemoteSource _session;
   final KnownAccounts _known;
 
   /// Chờ server tối đa chừng này ở splash. Server ngủ (Render free dậy mất

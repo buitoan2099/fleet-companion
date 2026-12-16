@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:fleet_companion/features/settings/bloc/settings_cubit.dart';
-import 'package:fleet_companion/features/settings/widgets/choice_sheet.dart';
+import 'package:fleet_companion/features/settings/popup/choice_sheet.dart';
 import 'package:fleet_companion/features/settings/widgets/settings_group.dart';
 import 'package:fleet_companion/features/settings/widgets/settings_row.dart';
 import 'package:fleet_companion/modules/vehicle/vehicle.dart';

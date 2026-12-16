@@ -4,10 +4,10 @@ import 'package:dio/dio.dart';
 import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:drift/native.dart';
 import 'package:fleet_companion/core/result/result.dart';
-import 'package:fleet_companion/modules/trip/data/datasources/trip_api.dart';
 import 'package:fleet_companion/modules/trip/data/mappers/trip_row_mappers.dart';
 import 'package:fleet_companion/modules/trip/data/models/trip_upload_dto.dart';
 import 'package:fleet_companion/modules/trip/data/repositories/trip_sync_repository_impl.dart';
+import 'package:fleet_companion/modules/trip/data/sources/remote/trip_remote_source.dart';
 import 'package:fleet_companion/modules/trip/trip.dart';
 import 'package:fleet_companion/shared/database/app_database.dart';
 import 'package:flutter/services.dart';
@@ -21,7 +21,7 @@ class _MockTrips extends Mock implements TripRepository;
 
 class _MockClient extends Mock implements link.VehicleLinkClient;
 
-class _MockApi extends Mock implements TripApi;
+class _MockApi extends Mock implements TripRemoteSource;
 
 final _t0 = DateTime.utc(2026, 12, 9, 8);
 

@@ -1,6 +1,6 @@
 import 'package:fleet_companion/core/result/result.dart';
 import 'package:fleet_companion/features/login/bloc/login_cubit.dart';
-import 'package:fleet_companion/features/login/pages/login_page.dart';
+import 'package:fleet_companion/features/login/login_page.dart';
 import 'package:fleet_companion/l10n/gen/app_localizations.dart';
 import 'package:fleet_companion/modules/auth/auth.dart';
 import 'package:fleet_companion/modules/sync/sync.dart';

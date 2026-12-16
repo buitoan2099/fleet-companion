@@ -74,7 +74,7 @@ Clean Architecture "lite", feature-first. BLoC/Cubit act as view models; the nat
 
 ```
 lib/app/        composition root: bootstrap, DI, router, flavor config (nothing imports app/)
-lib/features/   screens only – presentation (pages, widgets, Cubit/Bloc); no domain/data
+lib/features/   screens only – one folder per screen (page, widgets, Cubit/Bloc); no domain/data
 lib/modules/    business modules – domain (pure Dart) + data, no UI; public API = modules/<m>/<m>.dart
 lib/shared/     infrastructure with Flutter: error mappers, extensions, navigation, preferences (theme/locale AppCubit), storage, theme, UI kit
 lib/core/       pure Dart: Result / Failure

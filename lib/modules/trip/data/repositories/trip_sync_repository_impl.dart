@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:drift/drift.dart';
 import 'package:fleet_companion/core/result/result.dart';
-import 'package:fleet_companion/modules/trip/data/datasources/trip_api.dart';
 import 'package:fleet_companion/modules/trip/data/mappers/trip_row_mappers.dart';
+import 'package:fleet_companion/modules/trip/data/sources/remote/trip_remote_source.dart';
 import 'package:fleet_companion/modules/trip/domain/entities/track_metrics.dart';
 import 'package:fleet_companion/modules/trip/domain/entities/trip_status.dart';
 import 'package:fleet_companion/modules/trip/domain/repositories/trip_repository.dart';
@@ -36,7 +36,7 @@ class TripSyncRepositoryImpl implements TripSyncRepository {
     AppDatabase db,
     TripRepository trips,
     link.VehicleLinkClient client,
-    TripApi api,
+    TripRemoteSource api,
     CurrentUser user,
   ) : this.withOptions(db, trips, client, api, user);
 
@@ -61,7 +61,7 @@ class TripSyncRepositoryImpl implements TripSyncRepository {
   final AppDatabase _db;
   final TripRepository _trips;
   final link.VehicleLinkClient _client;
-  final TripApi _api;
+  final TripRemoteSource _api;
   final CurrentUser _user;
   final DateTime Function() _now;
 

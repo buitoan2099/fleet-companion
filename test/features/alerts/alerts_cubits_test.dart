@@ -2,9 +2,9 @@ import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:fleet_companion/core/result/result.dart';
-import 'package:fleet_companion/features/alerts/bloc/alert_badge_cubit.dart';
-import 'package:fleet_companion/features/alerts/bloc/alert_detail_cubit.dart';
-import 'package:fleet_companion/features/alerts/bloc/alerts_cubit.dart';
+import 'package:fleet_companion/features/alerts/alert_detail/bloc/alert_detail_cubit.dart';
+import 'package:fleet_companion/features/alerts/alerts/bloc/alerts_cubit.dart';
+import 'package:fleet_companion/features/alerts/badge/bloc/alert_badge_cubit.dart';
 import 'package:fleet_companion/modules/alert/alert.dart';
 import 'package:fleet_companion/modules/evidence/evidence.dart';
 import 'package:fleet_companion/modules/trip/trip.dart';

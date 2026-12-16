@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart';
 import 'package:fleet_companion/modules/alert/domain/entities/alert.dart';
 import 'package:fleet_companion/shared/database/app_database.dart';
 
@@ -20,6 +21,20 @@ extension AlertRowMapper on AlertRow {
       speedKmh: speedKmh,
     );
   }
+}
+
+/// Bản nháp → dòng mới (id do repository cấp).
+extension AlertDraftMapper on AlertDraft {
+  AlertsCompanion toCompanion(String id) => AlertsCompanion.insert(
+    id: id,
+    type: type.name,
+    dedupeKey: key,
+    occurredAtMs: occurredAt.millisecondsSinceEpoch,
+    tripId: Value(tripId),
+    code: Value(code),
+    fuelPercent: Value(fuelPercent),
+    speedKmh: Value(speedKmh),
+  );
 }
 
 DateTime _time(int ms) => DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true);

@@ -13,25 +13,25 @@
 import 'package:connectivity_plus/connectivity_plus.dart' as _i895;
 import 'package:dio/dio.dart' as _i361;
 import 'package:fleet_companion/app/config/app_config.dart' as _i333;
-import 'package:fleet_companion/app/di/register_module.dart' as _i224;
-import 'package:fleet_companion/features/alerts/bloc/alert_badge_cubit.dart'
-    as _i1024;
-import 'package:fleet_companion/features/alerts/bloc/alert_detail_cubit.dart'
-    as _i223;
-import 'package:fleet_companion/features/alerts/bloc/alerts_cubit.dart'
-    as _i737;
+import 'package:fleet_companion/app/di/register_module.dart' as _i223;
+import 'package:fleet_companion/features/alerts/alert_detail/bloc/alert_detail_cubit.dart'
+    as _i292;
+import 'package:fleet_companion/features/alerts/alerts/bloc/alerts_cubit.dart'
+    as _i302;
+import 'package:fleet_companion/features/alerts/badge/bloc/alert_badge_cubit.dart'
+    as _i596;
 import 'package:fleet_companion/features/connection/bloc/connection_cubit.dart'
     as _i632;
 import 'package:fleet_companion/features/dashboard/bloc/dashboard_cubit.dart'
     as _i813;
-import 'package:fleet_companion/features/history/bloc/history_bloc.dart'
-    as _i142;
-import 'package:fleet_companion/features/history/bloc/trip_detail_cubit.dart'
-    as _i679;
-import 'package:fleet_companion/features/incident/bloc/incident_report_cubit.dart'
-    as _i810;
-import 'package:fleet_companion/features/incident/bloc/upload_indicator_cubit.dart'
-    as _i166;
+import 'package:fleet_companion/features/history/history/bloc/history_bloc.dart'
+    as _i503;
+import 'package:fleet_companion/features/history/trip_detail/bloc/trip_detail_cubit.dart'
+    as _i345;
+import 'package:fleet_companion/features/incident/incident_report/bloc/incident_report_cubit.dart'
+    as _i814;
+import 'package:fleet_companion/features/incident/upload_indicator/bloc/upload_indicator_cubit.dart'
+    as _i509;
 import 'package:fleet_companion/features/login/bloc/login_cubit.dart' as _i976;
 import 'package:fleet_companion/features/onboarding/bloc/location_permission_cubit.dart'
     as _i872;
@@ -47,41 +47,43 @@ import 'package:fleet_companion/modules/alert/data/repositories/alert_monitor_im
     as _i148;
 import 'package:fleet_companion/modules/alert/data/repositories/alert_repository_impl.dart'
     as _i517;
+import 'package:fleet_companion/modules/alert/data/sources/local/alert_local_source.dart'
+    as _i250;
 import 'package:fleet_companion/modules/alert/domain/repositories/alert_monitor.dart'
     as _i258;
 import 'package:fleet_companion/modules/alert/domain/repositories/alert_repository.dart'
     as _i272;
 import 'package:fleet_companion/modules/auth/auth.dart' as _i101;
-import 'package:fleet_companion/modules/auth/data/datasources/auth_api.dart'
-    as _i218;
-import 'package:fleet_companion/modules/auth/data/datasources/auth_current_user.dart'
-    as _i480;
-import 'package:fleet_companion/modules/auth/data/datasources/auth_token_provider.dart'
+import 'package:fleet_companion/modules/auth/data/adapters/auth_current_user.dart'
+    as _i613;
+import 'package:fleet_companion/modules/auth/data/adapters/auth_token_provider.dart'
+    as _i359;
+import 'package:fleet_companion/modules/auth/data/adapters/token_refresher.dart'
     as _i370;
-import 'package:fleet_companion/modules/auth/data/datasources/biometric_auth.dart'
-    as _i915;
-import 'package:fleet_companion/modules/auth/data/datasources/known_accounts.dart'
-    as _i438;
-import 'package:fleet_companion/modules/auth/data/datasources/session_api.dart'
-    as _i662;
-import 'package:fleet_companion/modules/auth/data/datasources/token_refresher.dart'
-    as _i413;
-import 'package:fleet_companion/modules/auth/data/datasources/token_storage.dart'
-    as _i978;
 import 'package:fleet_companion/modules/auth/data/repositories/auth_repository_impl.dart'
     as _i828;
+import 'package:fleet_companion/modules/auth/data/sources/local/biometric_auth.dart'
+    as _i92;
+import 'package:fleet_companion/modules/auth/data/sources/local/known_accounts.dart'
+    as _i436;
+import 'package:fleet_companion/modules/auth/data/sources/local/token_storage.dart'
+    as _i1042;
+import 'package:fleet_companion/modules/auth/data/sources/remote/auth_remote_source.dart'
+    as _i917;
+import 'package:fleet_companion/modules/auth/data/sources/remote/session_remote_source.dart'
+    as _i54;
 import 'package:fleet_companion/modules/auth/domain/repositories/auth_repository.dart'
     as _i462;
-import 'package:fleet_companion/modules/evidence/data/datasources/uploads_client.dart'
-    as _i264;
-import 'package:fleet_companion/modules/evidence/data/datasources/video_thumbnailer.dart'
-    as _i266;
 import 'package:fleet_companion/modules/evidence/data/repositories/evidence_repository_impl.dart'
     as _i674;
 import 'package:fleet_companion/modules/evidence/data/repositories/evidence_signals.dart'
     as _i773;
 import 'package:fleet_companion/modules/evidence/data/repositories/evidence_sync_repository_impl.dart'
     as _i838;
+import 'package:fleet_companion/modules/evidence/data/sources/local/video_thumbnailer.dart'
+    as _i278;
+import 'package:fleet_companion/modules/evidence/data/sources/remote/uploads_remote_source.dart'
+    as _i371;
 import 'package:fleet_companion/modules/evidence/domain/repositories/evidence_repository.dart'
     as _i938;
 import 'package:fleet_companion/modules/evidence/domain/repositories/evidence_sync_repository.dart'
@@ -101,14 +103,16 @@ import 'package:fleet_companion/modules/sync/data/repositories/sync_repository_i
 import 'package:fleet_companion/modules/sync/domain/repositories/sync_repository.dart'
     as _i784;
 import 'package:fleet_companion/modules/sync/sync.dart' as _i683;
-import 'package:fleet_companion/modules/trip/data/datasources/trip_api.dart'
-    as _i127;
 import 'package:fleet_companion/modules/trip/data/repositories/trip_history_repository_impl.dart'
     as _i668;
 import 'package:fleet_companion/modules/trip/data/repositories/trip_repository_impl.dart'
     as _i164;
 import 'package:fleet_companion/modules/trip/data/repositories/trip_sync_repository_impl.dart'
     as _i344;
+import 'package:fleet_companion/modules/trip/data/sources/local/trip_local_source.dart'
+    as _i657;
+import 'package:fleet_companion/modules/trip/data/sources/remote/trip_remote_source.dart'
+    as _i51;
 import 'package:fleet_companion/modules/trip/domain/repositories/trip_history_repository.dart'
     as _i932;
 import 'package:fleet_companion/modules/trip/domain/repositories/trip_repository.dart'
@@ -167,15 +171,18 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i682.VehicleLinkClient>(() => registerModule.vehicleLink);
     gh.lazySingleton<_i141.AppDatabase>(() => registerModule.database);
     gh.lazySingleton<_i895.Connectivity>(() => registerModule.connectivity);
-    gh.lazySingleton<_i266.VideoThumbnailer>(() => _i266.VideoThumbnailer());
     gh.lazySingleton<_i773.EvidenceSignals>(() => _i773.EvidenceSignals());
+    gh.lazySingleton<_i278.VideoThumbnailer>(() => _i278.VideoThumbnailer());
     gh.lazySingleton<_i25.LoadingCubit>(() => _i25.LoadingCubit());
     gh.lazySingleton<_i638.MediaPicker>(() => _i638.MediaPicker());
     gh.lazySingleton<_i786.LoadingController>(
       () => _i786.LoadingController(gh<_i25.LoadingCubit>()),
     );
-    gh.lazySingleton<_i272.AlertRepository>(
-      () => _i517.AlertRepositoryImpl(gh<_i141.AppDatabase>()),
+    gh.lazySingleton<_i250.AlertLocalSource>(
+      () => _i250.AlertLocalSource(gh<_i141.AppDatabase>()),
+    );
+    gh.lazySingleton<_i657.TripLocalSource>(
+      () => _i657.TripLocalSource(gh<_i141.AppDatabase>()),
     );
     gh.lazySingleton<_i239.KeyValueStore>(
       () => _i239.SharedPrefsStore(gh<_i460.SharedPreferences>()),
@@ -193,8 +200,8 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i239.KeyValueStore>(),
       ),
     );
-    gh.lazySingleton<_i218.AuthApi>(
-      () => _i218.AuthApi(gh<_i361.Dio>(instanceName: 'bareDio')),
+    gh.lazySingleton<_i917.AuthRemoteSource>(
+      () => _i917.AuthRemoteSource(gh<_i361.Dio>(instanceName: 'bareDio')),
     );
     gh.lazySingleton<_i372.TripRepository>(
       () => _i164.TripRepositoryImpl(gh<_i682.VehicleLinkClient>()),
@@ -205,8 +212,11 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i239.KeyValueStore>(),
       ),
     );
-    gh.lazySingleton<_i915.BiometricAuth>(
-      () => _i915.BiometricAuth(gh<_i152.LocalAuthentication>()),
+    gh.lazySingleton<_i92.BiometricAuth>(
+      () => _i92.BiometricAuth(gh<_i152.LocalAuthentication>()),
+    );
+    gh.lazySingleton<_i272.AlertRepository>(
+      () => _i517.AlertRepositoryImpl(gh<_i250.AlertLocalSource>()),
     );
     gh.lazySingleton<_i424.NotificationPermissionRepository>(
       () => _i416.NotificationPermissionRepositoryImpl(
@@ -217,8 +227,8 @@ extension GetItInjectableX on _i174.GetIt {
       () => registerModule.alertRepeatAfter(gh<_i333.AppConfig>()),
       instanceName: 'alertRepeatAfter',
     );
-    gh.lazySingleton<_i438.KnownAccounts>(
-      () => _i438.KnownAccounts(gh<_i239.KeyValueStore>()),
+    gh.lazySingleton<_i436.KnownAccounts>(
+      () => _i436.KnownAccounts(gh<_i239.KeyValueStore>()),
     );
     gh.lazySingleton<_i301.AppPrefsStore>(
       () => _i301.AppPrefsStore(gh<_i239.KeyValueStore>()),
@@ -231,8 +241,8 @@ extension GetItInjectableX on _i174.GetIt {
         gh<Duration>(instanceName: 'alertRepeatAfter'),
       ),
     );
-    gh.factory<_i1024.AlertBadgeCubit>(
-      () => _i1024.AlertBadgeCubit(
+    gh.factory<_i596.AlertBadgeCubit>(
+      () => _i596.AlertBadgeCubit(
         gh<_i56.AlertRepository>(),
         gh<_i56.AlertMonitor>(),
       ),
@@ -250,8 +260,8 @@ extension GetItInjectableX on _i174.GetIt {
     gh.factory<_i632.ConnectionCubit>(
       () => _i632.ConnectionCubit(gh<_i625.VehicleRepository>()),
     );
-    gh.lazySingleton<_i978.TokenStorage>(
-      () => _i978.TokenStorage(gh<_i358.SecureStore>()),
+    gh.lazySingleton<_i1042.TokenStorage>(
+      () => _i1042.TokenStorage(gh<_i358.SecureStore>()),
     );
     gh.factory<_i872.LocationPermissionCubit>(
       () => _i872.LocationPermissionCubit(
@@ -259,14 +269,17 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i769.NotificationPermissionRepository>(),
       ),
     );
-    gh.lazySingleton<_i413.TokenRefresher>(
-      () => _i413.TokenRefresher(gh<_i218.AuthApi>(), gh<_i978.TokenStorage>()),
+    gh.lazySingleton<_i370.TokenRefresher>(
+      () => _i370.TokenRefresher(
+        gh<_i917.AuthRemoteSource>(),
+        gh<_i1042.TokenStorage>(),
+      ),
       dispose: (i) => i.dispose(),
     );
     gh.lazySingleton<_i355.TokenProvider>(
-      () => _i370.AuthTokenProvider(
-        gh<_i978.TokenStorage>(),
-        gh<_i413.TokenRefresher>(),
+      () => _i359.AuthTokenProvider(
+        gh<_i1042.TokenStorage>(),
+        gh<_i370.TokenRefresher>(),
       ),
     );
     gh.lazySingleton<_i361.Dio>(
@@ -276,25 +289,48 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i361.Dio>(instanceName: 'bareDio'),
       ),
     );
-    gh.lazySingleton<_i662.SessionApi>(() => _i662.SessionApi(gh<_i361.Dio>()));
-    gh.lazySingleton<_i264.UploadsClient>(
-      () => _i264.UploadsClient(gh<_i361.Dio>()),
+    gh.lazySingleton<_i54.SessionRemoteSource>(
+      () => _i54.SessionRemoteSource(gh<_i361.Dio>()),
     );
-    gh.lazySingleton<_i127.TripApi>(() => _i127.TripApi(gh<_i361.Dio>()));
+    gh.lazySingleton<_i371.UploadsRemoteSource>(
+      () => _i371.UploadsRemoteSource(gh<_i361.Dio>()),
+    );
+    gh.lazySingleton<_i51.TripRemoteSource>(
+      () => _i51.TripRemoteSource(gh<_i361.Dio>()),
+    );
     gh.lazySingleton<_i462.AuthRepository>(
       () => _i828.AuthRepositoryImpl(
-        gh<_i218.AuthApi>(),
-        gh<_i978.TokenStorage>(),
-        gh<_i915.BiometricAuth>(),
-        gh<_i413.TokenRefresher>(),
-        gh<_i662.SessionApi>(),
-        gh<_i438.KnownAccounts>(),
+        gh<_i917.AuthRemoteSource>(),
+        gh<_i1042.TokenStorage>(),
+        gh<_i92.BiometricAuth>(),
+        gh<_i370.TokenRefresher>(),
+        gh<_i54.SessionRemoteSource>(),
+        gh<_i436.KnownAccounts>(),
+      ),
+    );
+    gh.lazySingleton<_i565.CurrentUser>(
+      () => _i613.AuthCurrentUser(gh<_i462.AuthRepository>()),
+    );
+    gh.lazySingleton<_i932.TripHistoryRepository>(
+      () => _i668.TripHistoryRepositoryImpl(
+        gh<_i657.TripLocalSource>(),
+        gh<_i51.TripRemoteSource>(),
+        gh<_i565.CurrentUser>(),
       ),
     );
     gh.factory<_i813.DashboardCubit>(
       () => _i813.DashboardCubit(
         gh<_i625.VehicleRepository>(),
         gh<_i101.AuthRepository>(),
+      ),
+    );
+    gh.lazySingleton<_i542.TripSyncRepository>(
+      () => _i344.TripSyncRepositoryImpl(
+        gh<_i141.AppDatabase>(),
+        gh<_i372.TripRepository>(),
+        gh<_i682.VehicleLinkClient>(),
+        gh<_i51.TripRemoteSource>(),
+        gh<_i565.CurrentUser>(),
       ),
     );
     gh.factory<_i898.SettingsCubit>(
@@ -306,62 +342,12 @@ extension GetItInjectableX on _i174.GetIt {
     gh.factory<_i287.SplashCubit>(
       () => _i287.SplashCubit(gh<_i101.AuthRepository>()),
     );
-    gh.lazySingleton<_i565.CurrentUser>(
-      () => _i480.AuthCurrentUser(gh<_i462.AuthRepository>()),
-    );
-    gh.lazySingleton<_i932.TripHistoryRepository>(
-      () => _i668.TripHistoryRepositoryImpl(
-        gh<_i141.AppDatabase>(),
-        gh<_i127.TripApi>(),
-        gh<_i565.CurrentUser>(),
-      ),
-    );
-    gh.lazySingleton<_i938.EvidenceRepository>(
-      () => _i674.EvidenceRepositoryImpl(
-        gh<_i141.AppDatabase>(),
-        gh<_i773.EvidenceSignals>(),
-        gh<_i264.UploadsClient>(),
-        gh<_i266.VideoThumbnailer>(),
-        gh<_i565.CurrentUser>(),
-      ),
-    );
-    gh.factory<_i223.AlertDetailCubit>(
-      () => _i223.AlertDetailCubit(
-        gh<_i56.AlertRepository>(),
-        gh<_i1031.TripHistoryRepository>(),
-        gh<_i185.EvidenceRepository>(),
-      ),
-    );
-    gh.factory<_i737.AlertsCubit>(
-      () => _i737.AlertsCubit(
-        gh<_i56.AlertRepository>(),
-        gh<_i185.EvidenceRepository>(),
-      ),
-    );
-    gh.lazySingleton<_i542.TripSyncRepository>(
-      () => _i344.TripSyncRepositoryImpl(
-        gh<_i141.AppDatabase>(),
-        gh<_i372.TripRepository>(),
-        gh<_i682.VehicleLinkClient>(),
-        gh<_i127.TripApi>(),
-        gh<_i565.CurrentUser>(),
-      ),
-    );
     gh.lazySingleton<_i677.EvidenceSyncRepository>(
       () => _i838.EvidenceSyncRepositoryImpl(
         gh<_i141.AppDatabase>(),
-        gh<_i264.UploadsClient>(),
+        gh<_i371.UploadsRemoteSource>(),
         gh<_i773.EvidenceSignals>(),
         gh<_i565.CurrentUser>(),
-      ),
-    );
-    gh.factory<_i166.UploadIndicatorCubit>(
-      () => _i166.UploadIndicatorCubit(gh<_i185.EvidenceRepository>()),
-    );
-    gh.factory<_i810.IncidentReportCubit>(
-      () => _i810.IncidentReportCubit(
-        gh<_i185.EvidenceRepository>(),
-        gh<_i638.MediaPicker>(),
       ),
     );
     gh.lazySingleton<_i784.SyncRepository>(
@@ -372,20 +358,51 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i895.Connectivity>(),
       ),
     );
-    gh.factory<_i142.HistoryBloc>(
-      () => _i142.HistoryBloc(
+    gh.lazySingleton<_i938.EvidenceRepository>(
+      () => _i674.EvidenceRepositoryImpl(
+        gh<_i141.AppDatabase>(),
+        gh<_i773.EvidenceSignals>(),
+        gh<_i371.UploadsRemoteSource>(),
+        gh<_i278.VideoThumbnailer>(),
+        gh<_i565.CurrentUser>(),
+      ),
+    );
+    gh.factory<_i503.HistoryBloc>(
+      () => _i503.HistoryBloc(
         gh<_i1031.TripHistoryRepository>(),
         gh<_i683.SyncRepository>(),
       ),
     );
-    gh.factory<_i679.TripDetailCubit>(
-      () => _i679.TripDetailCubit(
+    gh.factory<_i345.TripDetailCubit>(
+      () => _i345.TripDetailCubit(
         gh<_i1031.TripHistoryRepository>(),
         gh<_i683.SyncRepository>(),
       ),
+    );
+    gh.factory<_i292.AlertDetailCubit>(
+      () => _i292.AlertDetailCubit(
+        gh<_i56.AlertRepository>(),
+        gh<_i1031.TripHistoryRepository>(),
+        gh<_i185.EvidenceRepository>(),
+      ),
+    );
+    gh.factory<_i302.AlertsCubit>(
+      () => _i302.AlertsCubit(
+        gh<_i56.AlertRepository>(),
+        gh<_i185.EvidenceRepository>(),
+      ),
+    );
+    gh.factory<_i509.UploadIndicatorCubit>(
+      () => _i509.UploadIndicatorCubit(gh<_i185.EvidenceRepository>()),
     );
     gh.factory<_i1020.SyncStatusCubit>(
       () => _i1020.SyncStatusCubit(gh<_i683.SyncRepository>()),
+    );
+    gh.factory<_i814.IncidentReportCubit>(
+      () => _i814.IncidentReportCubit(
+        gh<_i185.EvidenceRepository>(),
+        gh<_i638.MediaPicker>(),
+      ),
     );
     gh.factory<_i976.LoginCubit>(
       () => _i976.LoginCubit(
@@ -398,4 +415,4 @@ extension GetItInjectableX on _i174.GetIt {
   }
 }
 
-class _$RegisterModule extends _i224.RegisterModule {}
+class _$RegisterModule extends _i223.RegisterModule {}

@@ -3,12 +3,12 @@ import 'dart:io';
 
 import 'package:drift/drift.dart';
 import 'package:fleet_companion/core/result/result.dart';
-import 'package:fleet_companion/modules/evidence/data/datasources/uploads_client.dart';
-import 'package:fleet_companion/modules/evidence/data/datasources/video_thumbnailer.dart';
-import 'package:fleet_companion/modules/evidence/data/files/evidence_files.dart';
-import 'package:fleet_companion/modules/evidence/data/files/mp4_duration.dart';
 import 'package:fleet_companion/modules/evidence/data/mappers/evidence_row_mappers.dart';
 import 'package:fleet_companion/modules/evidence/data/repositories/evidence_signals.dart';
+import 'package:fleet_companion/modules/evidence/data/sources/local/evidence_files.dart';
+import 'package:fleet_companion/modules/evidence/data/sources/local/mp4_duration.dart';
+import 'package:fleet_companion/modules/evidence/data/sources/local/video_thumbnailer.dart';
+import 'package:fleet_companion/modules/evidence/data/sources/remote/uploads_remote_source.dart';
 import 'package:fleet_companion/modules/evidence/domain/entities/evidence.dart';
 import 'package:fleet_companion/modules/evidence/domain/entities/incident.dart';
 import 'package:fleet_companion/modules/evidence/domain/repositories/evidence_repository.dart';
@@ -39,7 +39,7 @@ class EvidenceRepositoryImpl implements EvidenceRepository {
   EvidenceRepositoryImpl(
     AppDatabase db,
     EvidenceSignals signals,
-    UploadsClient client,
+    UploadsRemoteSource client,
     VideoThumbnailer thumbnailer,
     CurrentUser user,
   ) : this.withOptions(db, signals, client, user, thumbnailer: thumbnailer);
@@ -61,7 +61,7 @@ class EvidenceRepositoryImpl implements EvidenceRepository {
 
   final AppDatabase _db;
   final EvidenceSignals _signals;
-  final UploadsClient _client;
+  final UploadsRemoteSource _client;
   final CurrentUser _user;
   final VideoThumbnailer _thumbnailer;
   final Future<Directory> Function() _rootOf;

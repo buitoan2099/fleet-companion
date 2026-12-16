@@ -4,10 +4,10 @@ import 'dart:math';
 
 import 'package:drift/drift.dart';
 import 'package:fleet_companion/core/result/result.dart';
-import 'package:fleet_companion/modules/evidence/data/datasources/uploads_client.dart';
-import 'package:fleet_companion/modules/evidence/data/files/evidence_files.dart';
 import 'package:fleet_companion/modules/evidence/data/mappers/evidence_row_mappers.dart';
 import 'package:fleet_companion/modules/evidence/data/repositories/evidence_signals.dart';
+import 'package:fleet_companion/modules/evidence/data/sources/local/evidence_files.dart';
+import 'package:fleet_companion/modules/evidence/data/sources/remote/uploads_remote_source.dart';
 import 'package:fleet_companion/modules/evidence/domain/entities/evidence.dart';
 import 'package:fleet_companion/modules/evidence/domain/repositories/evidence_sync_repository.dart';
 import 'package:fleet_companion/shared/database/app_database.dart';
@@ -31,7 +31,7 @@ import 'package:injectable/injectable.dart';
 class EvidenceSyncRepositoryImpl implements EvidenceSyncRepository {
   EvidenceSyncRepositoryImpl(
     AppDatabase db,
-    UploadsClient client,
+    UploadsRemoteSource client,
     EvidenceSignals signals,
     CurrentUser user,
   ) : this.withOptions(db, client, signals, user);
@@ -46,7 +46,7 @@ class EvidenceSyncRepositoryImpl implements EvidenceSyncRepository {
   }) : _rootOf = root ?? evidenceRoot;
 
   final AppDatabase _db;
-  final UploadsClient _client;
+  final UploadsRemoteSource _client;
   final EvidenceSignals _signals;
   final CurrentUser _user;
   final Future<Directory> Function() _rootOf;
