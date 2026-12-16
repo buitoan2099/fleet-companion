@@ -43,6 +43,16 @@ const Set<(String, String)> _allowed = {
   ),
 };
 
+/// Repository impl còn được dùng thẳng `AppDatabase` (chưa chuyển truy vấn sang
+/// `sources/local/<x>_local_source.dart`). Tách xong file nào → xoá khỏi đây;
+/// rỗng → mọi repository impl đều bị chặn.
+const Set<String> _repositoriesStillOnDrift = {
+  'modules/trip/data/repositories/trip_sync_repository_impl.dart',
+  'modules/evidence/data/repositories/evidence_repository_impl.dart',
+  'modules/evidence/data/repositories/evidence_sync_repository_impl.dart',
+  'modules/sync/data/repositories/sync_repository_impl.dart',
+};
+
 class _Import {
   _Import(this.from, this.target);
 
@@ -244,6 +254,24 @@ void main() {
       },
     );
   });
+
+  test(
+    'data/repositories/: không dùng thẳng Drift (truy vấn ở *_local_source)',
+    () {
+      expectNone('repository import Drift / AppDatabase', (i) {
+        if (!RegExp(r'^modules/\w+/data/repositories/').hasMatch(i.from)) {
+          return false;
+        }
+        if (_repositoriesStillOnDrift.contains(i.from)) return false;
+        return i.target.startsWith('package:drift') ||
+            i.local == 'shared/database/app_database.dart';
+      });
+      // Danh sách ngoại lệ không giữ tên file đã xoá / đổi.
+      for (final path in _repositoriesStillOnDrift) {
+        expect(File('lib/$path').existsSync(), isTrue, reason: path);
+      }
+    },
+  );
 
   test('modules/<m>/data/: chỉ đọc / ghi bảng Drift của module mình', () {
     // Bảng = class `extends Table` trong modules/<m>/data/sources/local/*_tables.dart;

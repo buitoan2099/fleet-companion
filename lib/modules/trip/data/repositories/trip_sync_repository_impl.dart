@@ -45,7 +45,7 @@ class TripSyncRepositoryImpl implements TripSyncRepository {
     this._db,
     this._trips,
     this._client,
-    this._api,
+    this._remote,
     this._user, {
     DateTime Function()? now,
     this.importEvery = const Duration(seconds: 30),
@@ -61,7 +61,7 @@ class TripSyncRepositoryImpl implements TripSyncRepository {
   final AppDatabase _db;
   final TripRepository _trips;
   final link.VehicleLinkClient _client;
-  final TripRemoteSource _api;
+  final TripRemoteSource _remote;
   final CurrentUser _user;
   final DateTime Function() _now;
 
@@ -396,7 +396,9 @@ class TripSyncRepositoryImpl implements TripSyncRepository {
   }
 
   Future<Result<bool>> _uploadMeta(TripRow row) async {
-    final sent = await guardApi(() => _api.putTrip(row.id, row.toUploadDto()));
+    final sent = await guardApi(
+      () => _remote.putTrip(row.id, row.toUploadDto()),
+    );
     if (sent case Err(:final failure)) return Err(failure);
     // Chỉ ghi phiên bản đã gửi: đổi trong lúc gửi → vẫn còn chênh → gửi lại.
     return await guardDatabase(() async {
@@ -430,7 +432,8 @@ class TripSyncRepositoryImpl implements TripSyncRepository {
     if (points.isEmpty) return const Ok(false);
 
     final sent = await guardApi(
-      () => _api.putPoints(row.id, [for (final p in points) p.toUploadDto()]),
+      () =>
+          _remote.putPoints(row.id, [for (final p in points) p.toUploadDto()]),
     );
     switch (sent) {
       case Err(failure: RequestFailure(statusCode: 404)):

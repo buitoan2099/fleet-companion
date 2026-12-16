@@ -28,21 +28,21 @@ import 'package:meta/meta.dart';
 @LazySingleton(as: AuthRepository)
 class AuthRepositoryImpl implements AuthRepository {
   AuthRepositoryImpl(
-    this._api,
+    this._authRemote,
     this._storage,
     this._biometric,
     this._refresher,
-    this._session,
+    this._sessionRemote,
     this._known,
   ) {
     _expiredSub = _refresher.sessionExpired.listen((_) => unawaited(_expire()));
   }
 
-  final AuthRemoteSource _api;
+  final AuthRemoteSource _authRemote;
   final TokenStorage _storage;
   final BiometricAuth _biometric;
   final TokenRefresher _refresher;
-  final SessionRemoteSource _session;
+  final SessionRemoteSource _sessionRemote;
   final KnownAccounts _known;
 
   /// Chờ server tối đa chừng này ở splash. Server ngủ (Render free dậy mất
@@ -109,7 +109,7 @@ class AuthRepositoryImpl implements AuthRepository {
     final previous = _state;
     final oldRefresh = _storage.refreshToken;
     final result = await guardApi(
-      () => _api.login(phone: phone, password: password),
+      () => _authRemote.login(phone: phone, password: password),
     );
     switch (result) {
       case Err(:final failure):
@@ -199,7 +199,7 @@ class AuthRepositoryImpl implements AuthRepository {
   /// không đăng xuất vì lỗi mạng.
   Future<bool> _sessionAlive() async {
     try {
-      await guardApi(_session.me).timeout(verifyTimeout);
+      await guardApi(_sessionRemote.me).timeout(verifyTimeout);
     } on TimeoutException {
       return true;
     }
@@ -213,7 +213,7 @@ class AuthRepositoryImpl implements AuthRepository {
 
   /// Báo server thu hồi refresh token. Lỗi mạng bỏ qua: token tự hết hạn.
   Future<void> _revoke(String refreshToken) async {
-    await guardApi(() => _api.logout(refreshToken));
+    await guardApi(() => _authRemote.logout(refreshToken));
   }
 
   void _emit(AuthSession next) {

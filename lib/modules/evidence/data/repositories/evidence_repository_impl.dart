@@ -48,7 +48,7 @@ class EvidenceRepositoryImpl implements EvidenceRepository {
   EvidenceRepositoryImpl.withOptions(
     this._db,
     this._signals,
-    this._client,
+    this._remote,
     this._user, {
     VideoThumbnailer? thumbnailer,
     Future<Directory> Function()? root,
@@ -61,7 +61,7 @@ class EvidenceRepositoryImpl implements EvidenceRepository {
 
   final AppDatabase _db;
   final EvidenceSignals _signals;
-  final UploadsRemoteSource _client;
+  final UploadsRemoteSource _remote;
   final CurrentUser _user;
   final VideoThumbnailer _thumbnailer;
   final Future<Directory> Function() _rootOf;
@@ -196,7 +196,7 @@ class EvidenceRepositoryImpl implements EvidenceRepository {
   /// Server không có cả sự cố (404) → gửi lại sự cố + mọi file.
   @override
   Future<Result<Unit>> refreshFromServer(String incidentId) async {
-    final got = await guardApi(() => _client.getIncident(incidentId));
+    final got = await guardApi(() => _remote.getIncident(incidentId));
     final Set<String> onServer;
     switch (got) {
       case Ok(:final value):
@@ -500,7 +500,7 @@ class EvidenceRepositoryImpl implements EvidenceRepository {
     final uploadId = row.uploadId;
     if (found.submitted && uploadId != null) {
       final sent = await guardApi(
-        () => _client.deleteEvidence(row.incidentId, uploadId),
+        () => _remote.deleteEvidence(row.incidentId, uploadId),
       );
       switch (sent) {
         case Ok() || Err(failure: RequestFailure(statusCode: 404)):

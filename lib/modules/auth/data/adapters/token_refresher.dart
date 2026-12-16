@@ -13,9 +13,9 @@ import 'package:injectable/injectable.dart';
 /// sau là dùng lại token cũ và huỷ cả phiên.
 @lazySingleton
 class TokenRefresher {
-  TokenRefresher(this._api, this._storage);
+  TokenRefresher(this._remote, this._storage);
 
-  final AuthRemoteSource _api;
+  final AuthRemoteSource _remote;
   final TokenStorage _storage;
 
   Future<String?>? _inFlight;
@@ -39,7 +39,7 @@ class TokenRefresher {
     final refreshToken = _storage.refreshToken;
     if (refreshToken == null) return null;
 
-    final result = await guardApi(() => _api.refresh(refreshToken));
+    final result = await guardApi(() => _remote.refresh(refreshToken));
     switch (result) {
       case Ok(:final value):
         await _storage.saveTokens(

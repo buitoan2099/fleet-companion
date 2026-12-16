@@ -15,10 +15,10 @@ import 'package:injectable/injectable.dart';
 /// Đọc một lần; màn tự đọc lại khi hiện lại.
 @LazySingleton(as: TripHistoryRepository)
 class TripHistoryRepositoryImpl implements TripHistoryRepository {
-  TripHistoryRepositoryImpl(this._local, this._api, this._user);
+  TripHistoryRepositoryImpl(this._local, this._remote, this._user);
 
   final TripLocalSource _local;
-  final TripRemoteSource _api;
+  final TripRemoteSource _remote;
   final CurrentUser _user;
 
   static const _finished = 'finished';
@@ -77,7 +77,7 @@ class TripHistoryRepositoryImpl implements TripHistoryRepository {
     }
     // Điểm đã bị dọn (đồng bộ xong quá `keepPointsFor`) → server là bản duy
     // nhất. Không ghi lại vào DB: chỉ để xem, ghi lại thì lần dọn sau lại xoá.
-    final remote = await guardApi(() => _api.getPoints(tripId));
+    final remote = await guardApi(() => _remote.getPoints(tripId));
     return switch (remote) {
       Ok(value: final dtos) => Ok([for (final d in dtos) d.toEntity()]),
       Err(:final failure) => Err(failure),

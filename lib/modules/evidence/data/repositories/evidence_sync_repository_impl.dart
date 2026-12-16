@@ -39,14 +39,14 @@ class EvidenceSyncRepositoryImpl implements EvidenceSyncRepository {
   @visibleForTesting
   EvidenceSyncRepositoryImpl.withOptions(
     this._db,
-    this._client,
+    this._remote,
     this._signals,
     this._user, {
     Future<Directory> Function()? root,
   }) : _rootOf = root ?? evidenceRoot;
 
   final AppDatabase _db;
-  final UploadsRemoteSource _client;
+  final UploadsRemoteSource _remote;
   final EvidenceSignals _signals;
   final CurrentUser _user;
   final Future<Directory> Function() _rootOf;
@@ -105,7 +105,7 @@ class EvidenceSyncRepositoryImpl implements EvidenceSyncRepository {
       return const Ok(false);
     }
     final sent = await guardApi(
-      () => _client.putIncident(row.id, row.toUploadDto()),
+      () => _remote.putIncident(row.id, row.toUploadDto()),
     );
     if (sent case Err(:final failure)) return Err(failure);
     // Chỉ ghi phiên bản đã gửi: đổi ghi chú trong lúc gửi → còn chênh → gửi lại.
@@ -210,7 +210,7 @@ class EvidenceSyncRepositoryImpl implements EvidenceSyncRepository {
     final uploadId = row.uploadId;
     if (uploadId == null) {
       final created = await guardApi(
-        () => _client.create(row.toCreateDto(hash)),
+        () => _remote.create(row.toCreateDto(hash)),
       );
       if (created case Err(:final failure)) return Err(failure);
       final s = created.valueOrNull!;
@@ -227,7 +227,7 @@ class EvidenceSyncRepositoryImpl implements EvidenceSyncRepository {
 
     // 2. Đủ byte → server tự tính hash.
     if (row.uploadedBytes >= row.sizeBytes) {
-      final done = await guardApi(() => _client.complete(uploadId));
+      final done = await guardApi(() => _remote.complete(uploadId));
       return await switch (done) {
         Ok() => _mark(row.id, EvidenceState.verified),
         Err(failure: RequestFailure(statusCode: 422)) => _mark(
@@ -254,7 +254,7 @@ class EvidenceSyncRepositoryImpl implements EvidenceSyncRepository {
       return await _mark(row.id, EvidenceState.missingFile);
     }
     final sent = await guardApi(
-      () => _client.patch(uploadId, row.uploadedBytes, bytes),
+      () => _remote.patch(uploadId, row.uploadedBytes, bytes),
     );
     return await switch (sent) {
       Ok(value: final offset) => _update(
@@ -357,7 +357,7 @@ class EvidenceSyncRepositoryImpl implements EvidenceSyncRepository {
 
   /// HEAD → lưu offset thật của server. `Ok(true)`: bước sau gửi đúng chỗ.
   Future<Result<bool>> _resync(String id, String uploadId) async {
-    final head = await guardApi(() => _client.head(uploadId));
+    final head = await guardApi(() => _remote.head(uploadId));
     return await switch (head) {
       Ok(value: final offset) => _update(
         id,
