@@ -13,7 +13,7 @@ The project favours **depth over breadth**: a few hard problems, solved end to e
 
 ## Demo
 
-[Download APK](https://github.com/buitoan2099/Fleet-compaion/releases/latest) (arm64). It talks to a public mock server on Render's free plan: the first request after ~15 minutes idle takes up to a minute while the server wakes up, and data is wiped when it sleeps.
+[Download APK](https://github.com/buitoan2099/fleet-companion/releases/latest) (arm64). It talks to a public mock server on Render's free plan: the first request after ~15 minutes idle takes up to a minute while the server wakes up, and data is wiped when it sleeps.
 
 Test account: `0901234567` / `123456` (public – don't upload real photos or personal data).
 
@@ -21,7 +21,10 @@ Test account: `0901234567` / `123456` (public – don't upload real photos or pe
 | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
 | <img src=".github/screenshots/dashboard.png" width="240" alt="Dashboard with live telemetry"> | <img src=".github/screenshots/trip_map.png" width="240" alt="Trip on the map"> | <img src=".github/screenshots/incident_upload.png" width="240" alt="Incident evidence upload"> |
 
+Video – evidence upload resuming after the network drops:
+
 https://github.com/user-attachments/assets/984ba9a6-3011-4b4f-85bc-d9bd2c974d4a
+
 ## Tech stack
 
 Flutter 3.47.6 · Dart 3.13.5 · flutter_bloc · get_it + injectable · go_router · freezed · Drift · dio · flutter_map (OpenStreetMap) · fl_chart · fc_native_video_thumbnail · gen-l10n · Pigeon 30 · Kotlin coroutines · Swift concurrency · very_good_analysis
